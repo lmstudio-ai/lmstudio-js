@@ -28,6 +28,11 @@ export interface PDSFrame {
   /** Null marks the end of the stream. */
   data: Uint8Array | null;
   compressed: boolean;
+  /**
+   * Set on frames of high priority streams, for transports that can send them ahead of other
+   * frames. Received frames don't have it.
+   */
+  highPriority?: boolean;
 }
 
 /**
@@ -81,6 +86,10 @@ const maximumFrameBytes = 64 * 1024;
 // writers keep at most this many in flight however much the peer allows. Readers credit the
 // connection at least every half of this, so a later version may raise it but never lower it.
 const maximumFramesInFlight = 1024;
+// High priority streams, such as terminals, can always use this much of what is in flight, so
+// their output never waits for a big transfer to be credited. Other streams share the rest.
+const reservedHighPriorityFrames = 64;
+const reservedHighPriorityBytes = 4 * 1024 * 1024;
 const maximumUnacceptedStreams = 1024;
 const expiryMs = 60_000;
 
@@ -91,6 +100,7 @@ interface OutgoingPDS {
    * allowance comes on top, so this goes below zero before the stream is accepted.
    */
   allowance: number;
+  highPriority: boolean;
   /** Why the stream ended early. A write in progress rejects with it. */
   error?: unknown;
 }
@@ -113,7 +123,8 @@ interface IncomingPDS {
  * as JSON. Each port has one: `clientPort.pds`, or `ctx.pds` in handlers.
  *
  * The reader announces how much the writer may send, in bytes, and tops it up as data is read, so a
- * reader that stops reading also stops the writer. Streams have lower priority than messages.
+ * reader that stops reading also stops the writer. Streams have lower priority than messages, and
+ * high priority streams go ahead of the others.
  */
 export class ParallelDataStreams {
   private readonly outgoing = new Map<number, OutgoingPDS>();
@@ -149,8 +160,14 @@ export class ParallelDataStreams {
    *
    * Throws when the connection can't carry parallel data streams. While that isn't known yet, the
    * stream waits, and it errors if the connection turns out not to support them.
+   *
+   * High priority is for small streams that someone is waiting on, such as a terminal. Only this
+   * side schedules by it, so the peer needs nothing new.
    */
-  public create(): [WritableStream<PDSChunk>, PDSIdentifier] {
+  public create({ priority = "normal" }: { priority?: "normal" | "high" } = {}): [
+    WritableStream<PDSChunk>,
+    PDSIdentifier,
+  ] {
     if (this.getTransport().pdsSupported === false) {
       throw new Error("This connection can't carry parallel data streams.");
     }
@@ -163,7 +180,7 @@ export class ParallelDataStreams {
     let pds!: OutgoingPDS;
     const writable = new WritableStream<PDSChunk>({
       start: async controller => {
-        pds = { controller, allowance: 0 };
+        pds = { controller, allowance: 0, highPriority: priority === "high" };
         this.outgoing.set(pdsId, pds);
         // Abort shows up here right away. The sink's own abort would wait for a write that may be
         // stuck waiting for allowance.
@@ -189,11 +206,18 @@ export class ParallelDataStreams {
             pdsId,
             data: frameData,
             compressed,
+            highPriority: pds.highPriority,
           });
         }
       },
       close: async () => {
-        await this.send(pdsId, pds, { type: "pdsFrame", pdsId, data: null, compressed: false });
+        await this.send(pdsId, pds, {
+          type: "pdsFrame",
+          pdsId,
+          data: null,
+          compressed: false,
+          highPriority: pds.highPriority,
+        });
         this.outgoing.delete(pdsId);
       },
     });
@@ -391,15 +415,17 @@ export class ParallelDataStreams {
         return 0;
       }
       const peerWindow = this.peerWindow;
+      const reservedFrames = pds.highPriority ? 0 : reservedHighPriorityFrames;
+      const reservedBytes = pds.highPriority ? 0 : reservedHighPriorityBytes;
       if (
         transport.pdsSupported === true &&
         frame !== null &&
         peerWindow !== null &&
-        this.unconfirmedFrames < maximumFramesInFlight
+        this.unconfirmedFrames < maximumFramesInFlight - reservedFrames
       ) {
         const available = Math.min(
           peerWindow.unacceptedStreamBytes + pds.allowance,
-          peerWindow.connectionBytes - this.unconfirmedBytes,
+          peerWindow.connectionBytes - reservedBytes - this.unconfirmedBytes,
         );
         // A frame smaller than the peer's minimum still costs the minimum.
         const size = Math.min(frame.data?.byteLength ?? 0, maximumFrameBytes, available);

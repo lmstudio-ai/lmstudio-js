@@ -279,8 +279,11 @@ test("sends only what the peer's window and credits allow", async () => {
   expect(sentBytes()).toBe(1536 * 1024);
 });
 
-/** Transports queue a limited number of frames, however small the peer lets them be. */
-test("keeps at most 1024 frames in flight until the connection is credited", async () => {
+/**
+ * Transports queue a limited number of frames, however small the peer lets them be. High priority
+ * streams keep a share for themselves, so a terminal never waits for a transfer's credits.
+ */
+test("keeps at most 1024 frames in flight, 64 of them for high priority streams", async () => {
   const writer = createSide(1);
   writer.pds.receivedMessage({
     type: "pdsWindow",
@@ -294,12 +297,21 @@ test("keeps at most 1024 frames in flight until the connection is credited", asy
     void streamWriter.write({ data: new Uint8Array(1), compressed: false });
   }
   await settle();
-  expect(writer.frames).toHaveLength(1024);
+  expect(writer.frames).toHaveLength(960);
 
   // The reader credits the oldest 512 frames and what they cost.
   writer.pds.receivedMessage({ type: "pdsCredit", bytes: 512, frames: 512 });
   await settle();
+  expect(writer.frames).toHaveLength(1472);
+
+  const [urgent] = writer.pds.create({ priority: "high" });
+  const urgentWriter = urgent.getWriter();
+  for (let index = 0; index < 100; index++) {
+    void urgentWriter.write({ data: new Uint8Array(1), compressed: false });
+  }
+  await settle();
   expect(writer.frames).toHaveLength(1536);
+  expect(writer.frames.slice(1472).every(frame => frame.highPriority === true)).toBe(true);
 });
 
 test("throws without breaking the connection when streams are unsupported", async () => {
