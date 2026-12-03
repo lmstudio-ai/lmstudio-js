@@ -997,7 +997,6 @@ export const llmYuzuLoadConfigSchematics = llmLoadSchematics
   .withTypeParamOverride("llama.reasoningBudgetMessage", param => ({
     ...param,
     isParagraph: true,
-    hint: "Splash uses this as the complete thinking-end text, including the model's thinking-close token, with no other special tokens and at most 64 tokens total. Leave empty to use the engine default.",
   }));
 
 const llamaLoadConfigSchematics = globalConfigSchematics.sliced("llama.load.*", "load.*");

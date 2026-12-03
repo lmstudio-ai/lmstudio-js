@@ -640,11 +640,9 @@ export interface LLMLoadModelConfig {
   contextCheckpoints?: number;
 
   /**
-   * Text forced when a reasoning budget is exhausted. llama.cpp inserts this before its
-   * chat-template-derived end-of-reasoning sequence. Splash takes the complete ending, including
-   * the model's thinking-close token, with no other special tokens and at most 64 tokens total.
-   * The text is passed unchanged to the engine. An empty string uses the runtime's default ending;
-   * an unset value inherits configured model defaults. Changing this setting requires reloading.
+   * Message injected before the end-of-thinking tag when the reasoning budget is exhausted.
+   * An empty string uses the runtime's default ending; an unset value inherits configured model
+   * defaults. Changing this setting requires reloading.
    *
    * @experimental
    */
