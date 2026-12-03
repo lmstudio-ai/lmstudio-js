@@ -91,7 +91,11 @@ function createSilentLogger(): SimpleLogger {
   });
 }
 
-function createNamespaceHarness(modelFormat: ModelCompatibilityType = "gguf"): LLMNamespaceHarness {
+function createNamespaceHarness(
+  modelFormat: ModelCompatibilityType = "gguf",
+  engine?: string,
+): LLMNamespaceHarness {
+  const modelInfo = { ...createInstanceInfo(modelFormat), engine };
   const capturedChannelCreations: Array<CapturedChannelCreation> = [];
   const capturedRpcCalls: Array<{ endpointName: string; parameter: unknown }> = [];
   let loadConfigResponse: KVConfig = emptyKVConfig;
@@ -106,14 +110,14 @@ function createNamespaceHarness(modelFormat: ModelCompatibilityType = "gguf"): L
         if (endpointName === "loadModel") {
           onMessage({
             type: "success",
-            info: createInstanceInfo(modelFormat),
+            info: modelInfo,
           });
           return;
         }
         if (endpointName === "getOrLoad") {
           onMessage({
             type: "loadSuccess",
-            info: createInstanceInfo(modelFormat),
+            info: modelInfo,
           });
           return;
         }
@@ -146,7 +150,7 @@ function createNamespaceHarness(modelFormat: ModelCompatibilityType = "gguf"): L
         return loadConfigResponse;
       }
       if (endpointName === "getModelInfo") {
-        return createInstanceInfo(modelFormat);
+        return modelInfo;
       }
       throw new Error(`Unexpected RPC endpoint: ${endpointName}`);
     },
@@ -361,22 +365,31 @@ describe("SDK load prompt template config", () => {
     expect((await model.getLoadConfig()).maxParallelPredictions).toBe(256);
   });
 
-  test("getLoadConfig preserves Splash parallelism for reuse", async () => {
-    const harness = createNamespaceHarness("yuzu");
-    harness.setLoadConfigResponse(
-      llmLoadModelConfigToKVConfig({ autoFit: true, maxParallelPredictions: 4 }),
-    );
-    const model = await harness.namespace.load("test/model", { verbose: false });
-    const loadConfig = await model.getLoadConfig();
-    expect(loadConfig).toEqual({ autoFit: true, maxParallelPredictions: 4 });
+  test.each(["gguf", "safetensors"] as const)(
+    "getLoadConfig preserves Splash load settings for reuse (%s)",
+    async modelFormat => {
+      const harness = createNamespaceHarness(modelFormat, "splash");
+      const expected = {
+        autoFit: true,
+        maxParallelPredictions: 4,
+        reasoningBudgetMessage: "\n\nI have to answer now.\n</think>",
+      };
+      harness.setLoadConfigResponse(llmLoadModelConfigToKVConfig(expected));
+      const model = await harness.namespace.load("test/model", { verbose: false });
+      const loadConfig = await model.getLoadConfig();
+      expect(loadConfig).toEqual(expected);
 
-    await harness.namespace.load("test/model", { verbose: false, config: loadConfig });
-    const reapplied = collapseKVStack(
-      extractLoadConfigStack(harness.capturedChannelCreations[1]?.creationParameter),
-    );
-    expect(globalConfigSchematics.access(reapplied, "llm.load.numParallelSessions")).toBe(4);
-    expect(globalConfigSchematics.access(reapplied, "llm.load.yuzu.autoFit")).toBe(true);
-  });
+      await harness.namespace.load("test/model", { verbose: false, config: loadConfig });
+      const reapplied = collapseKVStack(
+        extractLoadConfigStack(harness.capturedChannelCreations[1]?.creationParameter),
+      );
+      expect(globalConfigSchematics.access(reapplied, "llm.load.numParallelSessions")).toBe(4);
+      expect(globalConfigSchematics.access(reapplied, "llm.load.yuzu.autoFit")).toBe(true);
+      expect(
+        globalConfigSchematics.access(reapplied, "llm.load.llama.reasoningBudgetMessage"),
+      ).toBe(expected.reasoningBudgetMessage);
+    },
+  );
 
   test.each<GPUSplitConfig>([
     { strategy: "evenly", priority: [], disabledGpus: [2], customRatio: [] },

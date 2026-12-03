@@ -592,31 +592,19 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
           ),
       )
       .scope("yuzu", builder =>
-        builder
-          .field("autoFit", "boolean", { machineDependent: true }, true)
-          .field(
-            "neuralEngine",
-            "select",
-            {
-              options: [
-                { value: "auto", displayName: "Auto" },
-                { value: "off", displayName: "Off" },
-              ],
-              displayName: "Neural Engine Prefill",
-              hint: "Auto uses the Neural Engine alongside the GPU to process long prompts when that is faster. Off keeps prompt processing on the GPU.",
-            },
-            "auto",
-          )
-          .field(
-            "thinkingEndText",
-            "string",
-            {
-              isParagraph: true,
-              displayName: "Thinking End Text",
-              hint: "Complete text forced when the reasoning budget is exhausted, including the model's thinking-close token. Leave empty to use the engine default.",
-            },
-            "",
-          ),
+        builder.field("autoFit", "boolean", { machineDependent: true }, true).field(
+          "neuralEngine",
+          "select",
+          {
+            options: [
+              { value: "auto", displayName: "Auto" },
+              { value: "off", displayName: "Off" },
+            ],
+            displayName: "Neural Engine Prefill",
+            hint: "Auto uses the Neural Engine alongside the GPU to process long prompts when that is faster. Off keeps prompt processing on the GPU.",
+          },
+          "auto",
+        ),
       )
       .scope("vllm", builder =>
         builder
@@ -1002,9 +990,15 @@ export const llmYuzuLoadConfigSchematics = llmLoadSchematics
     "maxMemoryBytes",
     "speculativeDecoding.draftDflashSidecar",
     "speculativeDecoding.draftModel",
+    "llama.reasoningBudgetMessage",
     "yuzu.*",
   )
-  .withTypeParamOverride("numParallelSessions", param => ({ ...param, max: 8 }));
+  .withTypeParamOverride("numParallelSessions", param => ({ ...param, max: 8 }))
+  .withTypeParamOverride("llama.reasoningBudgetMessage", param => ({
+    ...param,
+    isParagraph: true,
+    hint: "Splash uses this as the complete thinking-end text, including the model's thinking-close token, with no other special tokens and at most 64 tokens total. Leave empty to use the engine default.",
+  }));
 
 const llamaLoadConfigSchematics = globalConfigSchematics.sliced("llama.load.*", "load.*");
 

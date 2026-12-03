@@ -640,22 +640,15 @@ export interface LLMLoadModelConfig {
   contextCheckpoints?: number;
 
   /**
-   * Text inserted immediately before the chat-template-derived end-of-reasoning sequence when
-   * llama.cpp ends reasoning because a reasoning budget is exhausted. The effective default is an
-   * empty string. Changing this setting requires reloading the model.
+   * Text forced when a reasoning budget is exhausted. llama.cpp inserts this before its
+   * chat-template-derived end-of-reasoning sequence. Splash takes the complete ending, including
+   * the model's thinking-close token, with no other special tokens and at most 64 tokens total.
+   * The text is passed unchanged to the engine. Empty or unset uses the engine default.
+   * Changing this setting requires reloading the model.
    *
    * @experimental
    */
   reasoningBudgetMessage?: string;
-
-  /**
-   * Splash's complete text forced when a reasoning budget is exhausted, including the model's
-   * thinking-close token. Passed unchanged to the engine, which validates it with the tokenizer.
-   * Empty or unset uses the engine's default close. Changing this setting requires reloading.
-   *
-   * @experimental
-   */
-  splashThinkingEndText?: string;
 
   /**
    * Enables speculative decoding using bundled multi-token prediction heads when the loaded model
@@ -856,7 +849,6 @@ export const llmLoadModelConfigSchema = z
     flashAttention: z.boolean().optional(),
     contextCheckpoints: z.number().int().min(0).optional(),
     reasoningBudgetMessage: z.string().optional(),
-    splashThinkingEndText: z.string().optional(),
     speculativeDraftMtp: speculativeDraftMtpSchema.optional(),
     speculativeDraftSimple: speculativeDraftSimpleSchema.optional(),
     speculativeDraftModel: speculativeDraftModelSchema.optional(),

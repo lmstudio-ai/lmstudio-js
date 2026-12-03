@@ -26,6 +26,7 @@ interface KvConfigToLLMLoadModelConfigOpts {
    */
   useDefaultsForMissingKeys?: boolean;
   modelFormat?: ModelCompatibilityType;
+  modelEngine?: string;
 }
 
 function hasManualGPUSplitConfig(splitConfig: GPUSplitConfig | undefined): boolean {
@@ -432,12 +433,17 @@ function kvConfigToLLMVllmLoadModelConfig(
   return result;
 }
 
-function kvConfigToFormatLoadModelConfig(
+export function kvConfigToLLMLoadModelConfig(
   config: KVConfig,
   // Default to gguf for backward compatibility
-  { useDefaultsForMissingKeys, modelFormat = "gguf" }: KvConfigToLLMLoadModelConfigOpts = {},
+  {
+    useDefaultsForMissingKeys,
+    modelFormat = "gguf",
+    modelEngine,
+  }: KvConfigToLLMLoadModelConfigOpts = {},
 ): LLMLoadModelConfig {
-  switch (modelFormat) {
+  // Splash can load both GGUF and MLX; the format alone does not identify its load settings.
+  switch (modelEngine === "splash" ? "yuzu" : modelFormat) {
     case "gguf":
       return kvConfigToLLMLlamaLoadModelConfig(config, {
         useDefaultsForMissingKeys,
@@ -471,7 +477,9 @@ function kvConfigToFormatLoadModelConfig(
       const autoFit = parsed.get("yuzu.autoFit");
       const contextLength = parsed.get("contextLength");
       const maxParallelPredictions = parsed.get("numParallelSessions");
+      const reasoningBudgetMessage = parsed.get("llama.reasoningBudgetMessage");
       return {
+        ...(reasoningBudgetMessage === undefined ? {} : { reasoningBudgetMessage }),
         ...(autoFit === undefined ? {} : { autoFit }),
         ...(autoFit !== true && contextLength !== undefined ? { contextLength } : {}),
         ...(maxParallelPredictions === undefined ? {} : { maxParallelPredictions }),
@@ -480,19 +488,6 @@ function kvConfigToFormatLoadModelConfig(
     default:
       throw new Error(`Unsupported model format: ${modelFormat}`);
   }
-}
-
-export function kvConfigToLLMLoadModelConfig(
-  config: KVConfig,
-  opts: KvConfigToLLMLoadModelConfigOpts = {},
-): LLMLoadModelConfig {
-  const result = kvConfigToFormatLoadModelConfig(config, opts);
-  // Splash loads GGUF and MLX, so its explicit settings cannot follow format-based defaults.
-  const thinkingEndText = llmYuzuLoadConfigSchematics.accessPartial(config, "yuzu.thinkingEndText");
-  if (thinkingEndText !== undefined) {
-    result.splashThinkingEndText = thinkingEndText;
-  }
-  return result;
 }
 
 /** Converts a public SDK load request into the KV layer consumed by model loading. */
@@ -543,7 +538,6 @@ export function llmLoadModelConfigToKVConfig(config: LLMLoadModelConfig): KVConf
     "llama.flashAttention": config.flashAttention,
     "llama.contextCheckpoints": config.contextCheckpoints,
     "llama.reasoningBudgetMessage": config.reasoningBudgetMessage,
-    "yuzu.thinkingEndText": config.splashThinkingEndText,
     "speculativeDecoding.draftMtp": config.speculativeDraftMtp,
     "speculativeDecoding.draftSimple": config.speculativeDraftSimple,
     ...(publicSpeculativeSelectorIsSpecified
