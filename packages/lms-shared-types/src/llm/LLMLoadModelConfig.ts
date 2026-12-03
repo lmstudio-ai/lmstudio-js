@@ -649,6 +649,15 @@ export interface LLMLoadModelConfig {
   reasoningBudgetMessage?: string;
 
   /**
+   * Splash's complete text forced when a reasoning budget is exhausted, including the model's
+   * thinking-close token. Passed unchanged to the engine, which validates it with the tokenizer.
+   * Empty or unset uses the engine's default close. Changing this setting requires reloading.
+   *
+   * @experimental
+   */
+  splashThinkingEndText?: string;
+
+  /**
    * Enables speculative decoding using bundled multi-token prediction heads when the loaded model
    * supports it.
    *
@@ -847,6 +856,7 @@ export const llmLoadModelConfigSchema = z
     flashAttention: z.boolean().optional(),
     contextCheckpoints: z.number().int().min(0).optional(),
     reasoningBudgetMessage: z.string().optional(),
+    splashThinkingEndText: z.string().optional(),
     speculativeDraftMtp: speculativeDraftMtpSchema.optional(),
     speculativeDraftSimple: speculativeDraftSimpleSchema.optional(),
     speculativeDraftModel: speculativeDraftModelSchema.optional(),

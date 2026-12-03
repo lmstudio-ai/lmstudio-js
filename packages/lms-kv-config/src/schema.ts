@@ -592,19 +592,31 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
           ),
       )
       .scope("yuzu", builder =>
-        builder.field("autoFit", "boolean", { machineDependent: true }, true).field(
-          "neuralEngine",
-          "select",
-          {
-            options: [
-              { value: "auto", displayName: "Auto" },
-              { value: "off", displayName: "Off" },
-            ],
-            displayName: "Neural Engine Prefill",
-            hint: "Auto uses the Neural Engine alongside the GPU to process long prompts when that is faster. Off keeps prompt processing on the GPU.",
-          },
-          "auto",
-        ),
+        builder
+          .field("autoFit", "boolean", { machineDependent: true }, true)
+          .field(
+            "neuralEngine",
+            "select",
+            {
+              options: [
+                { value: "auto", displayName: "Auto" },
+                { value: "off", displayName: "Off" },
+              ],
+              displayName: "Neural Engine Prefill",
+              hint: "Auto uses the Neural Engine alongside the GPU to process long prompts when that is faster. Off keeps prompt processing on the GPU.",
+            },
+            "auto",
+          )
+          .field(
+            "thinkingEndText",
+            "string",
+            {
+              isParagraph: true,
+              displayName: "Thinking End Text",
+              hint: "Complete text forced when the reasoning budget is exhausted, including the model's thinking-close token. Leave empty to use the engine default.",
+            },
+            "",
+          ),
       )
       .scope("vllm", builder =>
         builder
@@ -953,6 +965,7 @@ export const llmYuzuPredictionConfigSchematics = new KVConfigSchematicsBuilder(k
       "toolChoice",
       "toolNaming",
       "reasoning.enableThinking",
+      "reasoning.budgetTokens",
       "seed",
       "stopStrings",
       "structured",

@@ -185,6 +185,7 @@ describe("yuzu config", () => {
         "toolChoice",
         "toolNaming",
         "reasoning.enableThinking",
+        "reasoning.budgetTokens",
         "seed",
         "stopStrings",
         "structured",
@@ -216,6 +217,7 @@ describe("yuzu config", () => {
       "llm.load.speculativeDecoding.draftModel",
       "llm.load.yuzu.autoFit",
       "llm.load.yuzu.neuralEngine",
+      "llm.load.yuzu.thinkingEndText",
     ]);
     expect(
       llmYuzuPredictionConfigSchematics.getSchemaForKey("topKSampling").safeParse(20).success,
@@ -228,6 +230,33 @@ describe("yuzu config", () => {
       llmVllmPredictionConfigSchematics.getSchemaForKey("topKSampling").safeParse(40).success,
     ).toBe(true);
   });
+
+  it.each([0, 1024, false] as const)("retains reasoning budget %p for Splash", reasoningBudget => {
+    const config = llmYuzuPredictionConfigSchematics.filterConfig(
+      llmPredictionConfigToKVConfig({ reasoningBudget }),
+    );
+    expect(kvConfigToLLMPredictionConfig(config).reasoningBudget).toBe(reasoningBudget);
+  });
+
+  it.each(["gguf", "safetensors"] as const)(
+    "round trips complete Splash thinking-end text for %s",
+    modelFormat => {
+      const splashThinkingEndText = "\n\nI have to answer now.\n</think>";
+      const config = llmYuzuLoadConfigSchematics.filterConfig(
+        llmLoadModelConfigToKVConfig(llmLoadModelConfigSchema.parse({ splashThinkingEndText })),
+      );
+      expect(
+        kvConfigToLLMLoadModelConfig(config, { modelFormat, useDefaultsForMissingKeys: true })
+          .splashThinkingEndText,
+      ).toBe(splashThinkingEndText);
+      expect(
+        kvConfigToLLMLoadModelConfig(makeKVConfigFromFields([]), {
+          modelFormat,
+          useDefaultsForMissingKeys: true,
+        }).splashThinkingEndText,
+      ).toBeUndefined();
+    },
+  );
 
   it("accepts 1–8 parallel sessions while retaining the default of 4", () => {
     const schema = llmYuzuLoadConfigSchematics.getSchemaForKey("numParallelSessions");

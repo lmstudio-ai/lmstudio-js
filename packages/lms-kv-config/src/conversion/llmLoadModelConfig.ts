@@ -432,7 +432,7 @@ function kvConfigToLLMVllmLoadModelConfig(
   return result;
 }
 
-export function kvConfigToLLMLoadModelConfig(
+function kvConfigToFormatLoadModelConfig(
   config: KVConfig,
   // Default to gguf for backward compatibility
   { useDefaultsForMissingKeys, modelFormat = "gguf" }: KvConfigToLLMLoadModelConfigOpts = {},
@@ -480,6 +480,19 @@ export function kvConfigToLLMLoadModelConfig(
     default:
       throw new Error(`Unsupported model format: ${modelFormat}`);
   }
+}
+
+export function kvConfigToLLMLoadModelConfig(
+  config: KVConfig,
+  opts: KvConfigToLLMLoadModelConfigOpts = {},
+): LLMLoadModelConfig {
+  const result = kvConfigToFormatLoadModelConfig(config, opts);
+  // Splash loads GGUF and MLX, so its explicit settings cannot follow format-based defaults.
+  const thinkingEndText = llmYuzuLoadConfigSchematics.accessPartial(config, "yuzu.thinkingEndText");
+  if (thinkingEndText !== undefined) {
+    result.splashThinkingEndText = thinkingEndText;
+  }
+  return result;
 }
 
 /** Converts a public SDK load request into the KV layer consumed by model loading. */
@@ -530,6 +543,7 @@ export function llmLoadModelConfigToKVConfig(config: LLMLoadModelConfig): KVConf
     "llama.flashAttention": config.flashAttention,
     "llama.contextCheckpoints": config.contextCheckpoints,
     "llama.reasoningBudgetMessage": config.reasoningBudgetMessage,
+    "yuzu.thinkingEndText": config.splashThinkingEndText,
     "speculativeDecoding.draftMtp": config.speculativeDraftMtp,
     "speculativeDecoding.draftSimple": config.speculativeDraftSimple,
     ...(publicSpeculativeSelectorIsSpecified
