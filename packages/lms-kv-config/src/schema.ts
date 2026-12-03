@@ -953,6 +953,7 @@ export const llmYuzuPredictionConfigSchematics = new KVConfigSchematicsBuilder(k
       "toolChoice",
       "toolNaming",
       "reasoning.enableThinking",
+      "reasoning.budgetTokens",
       "seed",
       "stopStrings",
       "structured",
@@ -989,9 +990,15 @@ export const llmYuzuLoadConfigSchematics = llmLoadSchematics
     "maxMemoryBytes",
     "speculativeDecoding.draftDflashSidecar",
     "speculativeDecoding.draftModel",
+    "llama.reasoningBudgetMessage",
     "yuzu.*",
   )
-  .withTypeParamOverride("numParallelSessions", param => ({ ...param, max: 8 }));
+  .withTypeParamOverride("numParallelSessions", param => ({ ...param, max: 8 }))
+  .withTypeParamOverride("llama.reasoningBudgetMessage", param => ({
+    ...param,
+    isParagraph: true,
+    hint: "Splash uses this as the complete thinking-end text, including the model's thinking-close token, with no other special tokens and at most 64 tokens total. Leave empty to use the engine default.",
+  }));
 
 const llamaLoadConfigSchematics = globalConfigSchematics.sliced("llama.load.*", "load.*");
 

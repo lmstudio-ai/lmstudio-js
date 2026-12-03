@@ -26,6 +26,7 @@ interface KvConfigToLLMLoadModelConfigOpts {
    */
   useDefaultsForMissingKeys?: boolean;
   modelFormat?: ModelCompatibilityType;
+  modelEngine?: string;
 }
 
 function hasManualGPUSplitConfig(splitConfig: GPUSplitConfig | undefined): boolean {
@@ -435,9 +436,14 @@ function kvConfigToLLMVllmLoadModelConfig(
 export function kvConfigToLLMLoadModelConfig(
   config: KVConfig,
   // Default to gguf for backward compatibility
-  { useDefaultsForMissingKeys, modelFormat = "gguf" }: KvConfigToLLMLoadModelConfigOpts = {},
+  {
+    useDefaultsForMissingKeys,
+    modelFormat = "gguf",
+    modelEngine,
+  }: KvConfigToLLMLoadModelConfigOpts = {},
 ): LLMLoadModelConfig {
-  switch (modelFormat) {
+  // Splash can load both GGUF and MLX; the format alone does not identify its load settings.
+  switch (modelEngine === "splash" ? "yuzu" : modelFormat) {
     case "gguf":
       return kvConfigToLLMLlamaLoadModelConfig(config, {
         useDefaultsForMissingKeys,
@@ -471,7 +477,9 @@ export function kvConfigToLLMLoadModelConfig(
       const autoFit = parsed.get("yuzu.autoFit");
       const contextLength = parsed.get("contextLength");
       const maxParallelPredictions = parsed.get("numParallelSessions");
+      const reasoningBudgetMessage = parsed.get("llama.reasoningBudgetMessage");
       return {
+        ...(reasoningBudgetMessage === undefined ? {} : { reasoningBudgetMessage }),
         ...(autoFit === undefined ? {} : { autoFit }),
         ...(autoFit !== true && contextLength !== undefined ? { contextLength } : {}),
         ...(maxParallelPredictions === undefined ? {} : { maxParallelPredictions }),
