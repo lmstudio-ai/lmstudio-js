@@ -115,6 +115,8 @@ interface IncomingPDS {
   received: number;
   /** What the writer may send in total. */
   allowed: number;
+  /** How far the writer may get ahead of the reader once the stream is accepted. */
+  windowBytes: number;
   expiry: ReturnType<typeof setTimeout>;
 }
 
@@ -228,8 +230,15 @@ export class ParallelDataStreams {
    * Reads a stream the peer created. Accept right away: the peer can send only a little before
    * that, and a stream that isn't accepted within a minute is cancelled. Accepting an identifier
    * whose stream never opens fails after the same minute.
+   *
+   * `windowBytes` sets how far the writer may get ahead of the reader, 64 MB unless given. A small
+   * window suits a reader that would rather the writer skip ahead than queue up old data, such as
+   * a terminal. Only this side uses it, so the peer needs nothing new.
    */
-  public accept({ pdsId }: PDSIdentifier): ReadableStream<PDSChunk> {
+  public accept(
+    { pdsId }: PDSIdentifier,
+    { windowBytes = acceptedStreamBytes }: { windowBytes?: number } = {},
+  ): ReadableStream<PDSChunk> {
     if (this.getTransport().pdsSupported === false) {
       throw new Error("This connection can't carry parallel data streams.");
     }
@@ -241,6 +250,7 @@ export class ParallelDataStreams {
       throw new Error(`Parallel data stream ${pdsId} was already accepted.`);
     }
     pds.accepted = true;
+    pds.windowBytes = windowBytes;
     if (pds.opened) {
       clearTimeout(pds.expiry);
     }
@@ -474,6 +484,7 @@ export class ParallelDataStreams {
       ended: false,
       received: 0,
       allowed: ownWindow.unacceptedStreamBytes,
+      windowBytes: acceptedStreamBytes,
       expiry: setTimeout(() => {
         const missing = pds.opened ? "accepted" : "opened";
         this.dropIncoming(
@@ -495,10 +506,10 @@ export class ParallelDataStreams {
     // Received frames the reader hasn't taken are still queued. The end frame is never queued,
     // so it counts as read.
     const read = pds.received - (acceptedStreamBytes - pds.controller.desiredSize!);
-    const bytes = read + acceptedStreamBytes - pds.allowed;
+    const bytes = read + pds.windowBytes - pds.allowed;
     // Credits wait until the writer is down to half its allowance. That keeps them rare without
     // letting the writer run dry while the reader keeps up.
-    if (bytes < acceptedStreamBytes / 2) {
+    if (bytes < pds.windowBytes / 2) {
       return;
     }
     pds.allowed += bytes;

@@ -279,6 +279,31 @@ test("sends only what the peer's window and credits allow", async () => {
   expect(sentBytes()).toBe(1536 * 1024);
 });
 
+/** A terminal would rather its writer skip ahead than have old output queue up for it. */
+test("keeps the writer close behind a reader that asks for a small window", async () => {
+  const reader = createSide(-1);
+  reader.pds.receivedMessage({ type: "pdsOpen", pdsId: 5 });
+  const streamReader = reader.pds.accept({ pdsId: 5 }, { windowBytes: 1024 * 1024 }).getReader();
+  for (let index = 0; index < 16; index++) {
+    reader.pds.receivedFrame({
+      type: "pdsFrame",
+      pdsId: 5,
+      data: new Uint8Array(64 * 1024),
+      compressed: false,
+    });
+  }
+  const credits = () =>
+    reader.messages.filter(message => message.type === "pdsCredit" && message.pdsId === 5);
+  await settle();
+  expect(credits()).toEqual([]);
+
+  for (let index = 0; index < 8; index++) {
+    await streamReader.read();
+  }
+  await settle();
+  expect(credits()).toEqual([{ type: "pdsCredit", pdsId: 5, bytes: 512 * 1024 }]);
+});
+
 /**
  * Transports queue a limited number of frames, however small the peer lets them be. High priority
  * streams keep a share for themselves, so a terminal never waits for a transfer's credits.
