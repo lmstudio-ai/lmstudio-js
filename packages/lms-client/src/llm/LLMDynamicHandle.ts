@@ -682,7 +682,8 @@ export class LLMDynamicHandle extends DynamicHandle<
     channel.onError.subscribeOnce(onError);
   }
 
-  private predictionConfigInputToKVConfig(config: LLMPredictionConfigInput): KVConfig {
+  private createPredictionConfigStack(config: LLMPredictionConfigInput): KVConfigStack {
+    const { raw, ...typedConfig } = config;
     let structuredField: undefined | LLMStructuredPredictionSetting = undefined;
     if (typeof (config.structured as any)?.parse === "function") {
       structuredField = {
@@ -693,10 +694,15 @@ export class LLMDynamicHandle extends DynamicHandle<
       structuredField = config.structured as any;
     }
     const convertedConfig = {
-      ...config,
+      ...typedConfig,
       structured: structuredField,
     };
-    return llmPredictionConfigToKVConfig(convertedConfig);
+    // Keep typed options above raw model controls, including when they use different keys.
+    const stack =
+      raw === undefined
+        ? this.internalKVConfigStack
+        : addKVConfigToStack(this.internalKVConfigStack, "apiOverride", raw);
+    return addKVConfigToStack(stack, "apiOverride", llmPredictionConfigToKVConfig(convertedConfig));
   }
 
   private createZodParser(zodSchema: ZodSchema): (content: string) => any {
@@ -796,20 +802,12 @@ export class LLMDynamicHandle extends DynamicHandle<
 
     this.internalCompleteRawText(
       prompt,
-      {
-        layers: [
-          ...this.internalKVConfigStack.layers,
-          {
-            layerName: "apiOverride",
-            config: this.predictionConfigInputToKVConfig({
-              // If the user did not specify `stopStrings`, we default to an empty array. This is to
-              // prevent the model from using the value set in the preset.
-              stopStrings: [],
-              ...config,
-            }),
-          },
-        ],
-      },
+      this.createPredictionConfigStack({
+        // If the user did not specify `stopStrings`, we default to an empty array. This is to
+        // prevent the model from using the value set in the preset.
+        stopStrings: [],
+        ...config,
+      }),
       cancelEvent,
       extraOpts,
       fragment => push(fragment),
@@ -908,11 +906,7 @@ export class LLMDynamicHandle extends DynamicHandle<
 
     this.internalPredict(
       accessMaybeMutableInternals(Chat.from(chat))._internalGetData(),
-      addKVConfigToStack(
-        this.internalKVConfigStack,
-        "apiOverride",
-        this.predictionConfigInputToKVConfig(config),
-      ),
+      this.createPredictionConfigStack(config),
       cancelEvent,
       predictionOpts,
       fragment => push(fragment),
@@ -1008,23 +1002,15 @@ export class LLMDynamicHandle extends DynamicHandle<
       };
     }
 
-    const configWithTools = addKVConfigToStack(
-      this.internalKVConfigStack,
-      "apiOverride",
-      this.predictionConfigInputToKVConfig({
-        ...config,
-        rawTools,
-      }),
-    );
-    const configWithoutTools = addKVConfigToStack(
-      this.internalKVConfigStack,
-      "apiOverride",
-      this.predictionConfigInputToKVConfig({
-        ...config,
-        rawTools: { type: "none" },
-        toolChoice: { type: "generic", mode: "auto" },
-      }),
-    );
+    const configWithTools = this.createPredictionConfigStack({
+      ...config,
+      rawTools,
+    });
+    const configWithoutTools = this.createPredictionConfigStack({
+      ...config,
+      rawTools: { type: "none" },
+      toolChoice: { type: "generic", mode: "auto" },
+    });
 
     /**
      * The type that is created upon receiving an "success" message. This type is then passed to the

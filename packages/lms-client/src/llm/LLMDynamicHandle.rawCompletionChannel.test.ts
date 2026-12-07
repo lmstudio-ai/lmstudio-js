@@ -154,6 +154,30 @@ describe("LLMDynamicHandle raw completion channel", () => {
     ).toEqual({ checked: false, value: 1024 });
   });
 
+  test("respond keeps typed options above reused raw model controls", async () => {
+    const harness = createHandleHarness();
+    const raw = {
+      fields: [
+        { key: "ext.virtualModel.customField.test.enableThinking", value: true },
+        { key: "ext.virtualModel.customField.test.reasoningEffort", value: "high" },
+      ],
+    };
+
+    await harness.handle.respond(Chat.from([{ role: "user", content: "hello" }]), {
+      raw,
+      enableThinking: false,
+    });
+
+    const stack = getPredictionConfigStack(harness.capturedChannelCreations[0]?.creationParameter);
+    // Raw model controls must stay below the typed override so model resolution can honor it.
+    expect(stack.layers.map(layer => layer.config)).toEqual([
+      raw,
+      globalConfigSchematics.buildPartialConfig({
+        "llm.prediction.reasoning.enableThinking": false,
+      }),
+    ]);
+  });
+
   test("respond remains on predict", async () => {
     const harness = createHandleHarness();
 
