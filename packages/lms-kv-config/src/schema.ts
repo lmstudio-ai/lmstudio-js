@@ -953,6 +953,7 @@ export const llmYuzuPredictionConfigSchematics = new KVConfigSchematicsBuilder(k
       "toolChoice",
       "toolNaming",
       "reasoning.enableThinking",
+      "reasoning.budgetTokens",
       "seed",
       "stopStrings",
       "structured",
@@ -989,9 +990,14 @@ export const llmYuzuLoadConfigSchematics = llmLoadSchematics
     "maxMemoryBytes",
     "speculativeDecoding.draftDflashSidecar",
     "speculativeDecoding.draftModel",
+    "llama.reasoningBudgetMessage",
     "yuzu.*",
   )
-  .withTypeParamOverride("numParallelSessions", param => ({ ...param, max: 8 }));
+  .withTypeParamOverride("numParallelSessions", param => ({ ...param, max: 8 }))
+  .withTypeParamOverride("llama.reasoningBudgetMessage", param => ({
+    ...param,
+    isParagraph: true,
+  }));
 
 const llamaLoadConfigSchematics = globalConfigSchematics.sliced("llama.load.*", "load.*");
 

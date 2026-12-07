@@ -1,5 +1,9 @@
 import { z, type ZodSchema } from "zod";
 import { artifactTypeSchema, type ArtifactType } from "../ArtifactManifest.js";
+import {
+  artifactDependencyPurposeSchema,
+  type ArtifactDependencyPurpose,
+} from "../ArtifactManifestBase.js";
 import { kebabCaseSchema, kebabCaseWithDotsSchema } from "../kebab.js";
 import {
   modelCompatibilityTypeSchema,
@@ -105,6 +109,8 @@ export type ArtifactDownloadPlanNode =
     }
   | {
       type: "model";
+      /** Dependency role; older hosts may omit it. Drafters accompany the main model download. */
+      purpose?: ArtifactDependencyPurpose;
       state: ArtifactDownloadPlanNodeState;
       dependencyLabel: string;
       resolvedSources?: number;
@@ -127,6 +133,7 @@ export const artifactDownloadPlanNodeSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("model"),
+    purpose: artifactDependencyPurposeSchema.optional(),
     state: artifactDownloadPlanNodeStateSchema,
     dependencyLabel: z.string(),
     resolvedSources: z.number().int().optional(),

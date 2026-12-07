@@ -640,9 +640,9 @@ export interface LLMLoadModelConfig {
   contextCheckpoints?: number;
 
   /**
-   * Text inserted immediately before the chat-template-derived end-of-reasoning sequence when
-   * llama.cpp ends reasoning because a reasoning budget is exhausted. The effective default is an
-   * empty string. Changing this setting requires reloading the model.
+   * Message injected before the end-of-thinking tag when the reasoning budget is exhausted.
+   * An empty string uses the runtime's default ending; an unset value inherits configured model
+   * defaults. Changing this setting requires reloading.
    *
    * @experimental
    */

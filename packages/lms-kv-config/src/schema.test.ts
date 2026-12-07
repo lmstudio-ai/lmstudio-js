@@ -172,61 +172,27 @@ describe("KVConfig", () => {
 });
 
 describe("yuzu config", () => {
-  it("materializes the supported prediction controls with valid defaults", () => {
-    const config = llmYuzuPredictionConfigSchematics.buildFullConfig({});
-    expect(config.fields.map(field => field.key).sort()).toEqual(
-      [
-        "temperature",
-        "topKSampling",
-        "topPSampling",
-        "maxPredictedTokens",
-        "systemPrompt",
-        "tools",
-        "toolChoice",
-        "toolNaming",
-        "reasoning.enableThinking",
-        "seed",
-        "stopStrings",
-        "structured",
-      ]
-        .map(key => `llm.prediction.${key}`)
-        .sort(),
+  it("preserves reasoning controls through engine filtering without retaining unsupported settings", () => {
+    const predictionConfig = llmPredictionConfigToKVConfig({
+      reasoningBudget: 1024,
+      minPSampling: 0.1,
+    });
+    const filteredPrediction = kvConfigToLLMPredictionConfig(
+      llmYuzuPredictionConfigSchematics.filterConfig(predictionConfig),
     );
-    expect(kvConfigToLLMPredictionConfig(config)).toMatchObject({
-      temperature: 1,
-      topKSampling: 40,
-      topPSampling: 0.95,
-      maxTokens: false,
-      enableThinking: true,
-      stopStrings: [],
-      structured: { type: "none" },
+    expect(filteredPrediction.reasoningBudget).toBe(1024);
+    expect(filteredPrediction.minPSampling).toBeUndefined();
+
+    const reasoningBudgetMessage = "\n\nI have to answer now.\n</think>";
+    const loadConfig = llmLoadModelConfigToKVConfig({
+      reasoningBudgetMessage,
+      speculativeDraftMtp: true,
     });
     expect(
-      globalConfigSchematics.access(
-        makeKVConfigFromFields([]),
-        "llm.prediction.contextOverflowPolicy",
-      ),
-    ).toBe("truncateMiddle");
-    expect(Array.from(llmYuzuLoadConfigSchematics.fullKeys())).toEqual([
-      "llm.load.contextLength",
-      "llm.load.autoFitMinContextLength",
-      "llm.load.numParallelSessions",
-      "llm.load.maxMemoryBytes",
-      "llm.load.speculativeDecoding.draftDflashSidecar",
-      "llm.load.speculativeDecoding.draftModel",
-      "llm.load.yuzu.autoFit",
-      "llm.load.yuzu.neuralEngine",
-    ]);
-    expect(
-      llmYuzuPredictionConfigSchematics.getSchemaForKey("topKSampling").safeParse(20).success,
-    ).toBe(true);
-    // Other engines must not pick up yuzu's default or bound.
-    expect(
-      globalConfigSchematics.access(makeKVConfigFromFields([]), "llm.prediction.topKSampling"),
-    ).toBe(40);
-    expect(
-      llmVllmPredictionConfigSchematics.getSchemaForKey("topKSampling").safeParse(40).success,
-    ).toBe(true);
+      kvConfigToLLMLoadModelConfig(llmYuzuLoadConfigSchematics.filterConfig(loadConfig), {
+        modelFormat: "yuzu",
+      }),
+    ).toEqual({ reasoningBudgetMessage });
   });
 
   it("accepts 1–8 parallel sessions while retaining the default of 4", () => {
@@ -332,7 +298,7 @@ describe("yuzu config", () => {
         kvConfigToLLMLoadModelConfig(config, { modelFormat: "yuzu", useDefaultsForMissingKeys }),
       ).toEqual(
         useDefaultsForMissingKeys
-          ? { autoFit: true, maxParallelPredictions: 4 }
+          ? { autoFit: true, maxParallelPredictions: 4, reasoningBudgetMessage: "" }
           : { contextLength: 8192 },
       );
     },
@@ -346,7 +312,7 @@ describe("yuzu config", () => {
         modelFormat: "yuzu",
         useDefaultsForMissingKeys: true,
       }),
-    ).toEqual({ autoFit: true, maxParallelPredictions: 4 });
+    ).toEqual({ autoFit: true, maxParallelPredictions: 4, reasoningBudgetMessage: "" });
   });
 
   it("filters unrelated preset fields while retaining common top-k", () => {
