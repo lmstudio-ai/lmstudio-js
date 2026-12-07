@@ -154,35 +154,25 @@ describe("LLMDynamicHandle raw completion channel", () => {
     ).toEqual({ checked: false, value: 1024 });
   });
 
-  test("respond keeps typed options above reused raw model controls", async () => {
+  test("respond sends typed thinking intent above reused raw model controls", async () => {
     const harness = createHandleHarness();
-    const raw = {
-      fields: [
-        { key: "ext.virtualModel.customField.test.enableThinking", value: true },
-        { key: "ext.virtualModel.customField.test.reasoningEffort", value: "high" },
-      ],
-    };
-
+    const modelToggleKey = "ext.virtualModel.customField.test.enableThinking";
     await harness.handle.respond(Chat.from([{ role: "user", content: "hello" }]), {
-      raw,
+      raw: { fields: [{ key: modelToggleKey, value: true }] },
       enableThinking: false,
     });
 
-    const stack = getPredictionConfigStack(harness.capturedChannelCreations[0]?.creationParameter);
-    // Raw model controls must stay below the typed override so model resolution can honor it.
-    expect(stack.layers.map(layer => layer.config)).toEqual([
-      raw,
-      globalConfigSchematics.buildPartialConfig({
-        "llm.prediction.reasoning.enableThinking": false,
-      }),
-    ]);
-  });
-
-  test("respond remains on predict", async () => {
-    const harness = createHandleHarness();
-
-    await harness.handle.respond(Chat.from([{ role: "user", content: "hello" }]));
-
-    expect(harness.capturedChannelCreations[0]?.endpointName).toBe("predict");
+    const creation = harness.capturedChannelCreations[0];
+    expect(creation?.endpointName).toBe("predict");
+    const { layers } = getPredictionConfigStack(creation?.creationParameter);
+    const modelLayerIndex = layers.findIndex(layer =>
+      layer.config.fields.some(field => field.key === modelToggleKey),
+    );
+    expect(modelLayerIndex).toBeGreaterThanOrEqual(0);
+    // Check the wire precedence, not exact layer count or unrelated fields.
+    expect(layers.slice(modelLayerIndex + 1).flatMap(layer => layer.config.fields)).toContainEqual({
+      key: "llm.prediction.reasoning.enableThinking",
+      value: false,
+    });
   });
 });
