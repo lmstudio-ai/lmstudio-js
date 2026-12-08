@@ -279,6 +279,22 @@ test("sends only what the peer's window and credits allow", async () => {
   expect(sentBytes()).toBe(1536 * 1024);
 });
 
+/** The high priority reserve must not take a small window whole. */
+test("leaves normal streams most of a small connection window", async () => {
+  const writer = createSide(1);
+  writer.pds.receivedMessage({
+    type: "pdsWindow",
+    connectionBytes: 1024 * 1024,
+    unacceptedStreamBytes: 1024 * 1024,
+    minimumFrameBytes: 64 * 1024,
+  });
+  const [writable] = writer.pds.create();
+  void writable.getWriter().write({ data: new Uint8Array(1024 * 1024), compressed: false });
+  await settle();
+  const sentBytes = writer.frames.reduce((total, frame) => total + frame.data!.byteLength, 0);
+  expect(sentBytes).toBe(768 * 1024);
+});
+
 /** A terminal would rather its writer skip ahead than have old output queue up for it. */
 test("keeps the writer close behind a reader that asks for a small window", async () => {
   const reader = createSide(-1);

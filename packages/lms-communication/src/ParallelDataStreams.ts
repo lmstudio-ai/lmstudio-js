@@ -426,13 +426,17 @@ export class ParallelDataStreams {
       }
       const peerWindow = this.peerWindow;
       const reservedFrames = pds.highPriority ? 0 : reservedHighPriorityFrames;
-      const reservedBytes = pds.highPriority ? 0 : reservedHighPriorityBytes;
       if (
         transport.pdsSupported === true &&
         frame !== null &&
         peerWindow !== null &&
         this.unconfirmedFrames < maximumFramesInFlight - reservedFrames
       ) {
+        // The peer picks its window, so the reserve takes at most a quarter of it. Otherwise a small
+        // window would leave other streams nothing at all.
+        const reservedBytes = pds.highPriority
+          ? 0
+          : Math.min(reservedHighPriorityBytes, peerWindow.connectionBytes / 4);
         const available = Math.min(
           peerWindow.unacceptedStreamBytes + pds.allowance,
           peerWindow.connectionBytes - reservedBytes - this.unconfirmedBytes,
