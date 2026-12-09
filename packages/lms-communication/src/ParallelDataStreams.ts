@@ -233,7 +233,8 @@ export class ParallelDataStreams {
    *
    * `windowBytes` sets how far the writer may get ahead of the reader, 64 MB unless given. A small
    * window suits a reader that would rather the writer skip ahead than queue up old data, such as
-   * a terminal. Only this side uses it, so the peer needs nothing new.
+   * a terminal. Only this side uses it, so the peer needs nothing new. It is at least one frame's
+   * minimum cost, since the writer could never send anything with less.
    */
   public accept(
     { pdsId }: PDSIdentifier,
@@ -250,7 +251,7 @@ export class ParallelDataStreams {
       throw new Error(`Parallel data stream ${pdsId} was already accepted.`);
     }
     pds.accepted = true;
-    pds.windowBytes = windowBytes;
+    pds.windowBytes = Math.max(windowBytes, ownWindow.minimumFrameBytes);
     if (pds.opened) {
       clearTimeout(pds.expiry);
     }
@@ -432,11 +433,14 @@ export class ParallelDataStreams {
         peerWindow !== null &&
         this.unconfirmedFrames < maximumFramesInFlight - reservedFrames
       ) {
-        // The peer picks its window, so the reserve takes at most a quarter of it. Otherwise a small
-        // window would leave other streams nothing at all.
+        // The peer picks its window, so the reserve takes at most a quarter of what is left after
+        // one frame. Otherwise a small window would leave other streams too little to send at all.
         const reservedBytes = pds.highPriority
           ? 0
-          : Math.min(reservedHighPriorityBytes, peerWindow.connectionBytes / 4);
+          : Math.min(
+              reservedHighPriorityBytes,
+              (peerWindow.connectionBytes - peerWindow.minimumFrameBytes) / 4,
+            );
         const available = Math.min(
           peerWindow.unacceptedStreamBytes + pds.allowance,
           peerWindow.connectionBytes - reservedBytes - this.unconfirmedBytes,

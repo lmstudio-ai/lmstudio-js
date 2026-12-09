@@ -279,12 +279,15 @@ test("sends only what the peer's window and credits allow", async () => {
   expect(sentBytes()).toBe(1536 * 1024);
 });
 
-/** The high priority reserve must not take a small window whole. */
-test("leaves normal streams most of a small connection window", async () => {
+/** The high priority reserve must not take a small window whole, down to a window of one frame. */
+test.each([
+  [1024 * 1024, 768 * 1024],
+  [64 * 1024, 64 * 1024],
+])("leaves normal streams room in a connection window of %i bytes", async (window, sent) => {
   const writer = createSide(1);
   writer.pds.receivedMessage({
     type: "pdsWindow",
-    connectionBytes: 1024 * 1024,
+    connectionBytes: window,
     unacceptedStreamBytes: 1024 * 1024,
     minimumFrameBytes: 64 * 1024,
   });
@@ -292,7 +295,7 @@ test("leaves normal streams most of a small connection window", async () => {
   void writable.getWriter().write({ data: new Uint8Array(1024 * 1024), compressed: false });
   await settle();
   const sentBytes = writer.frames.reduce((total, frame) => total + frame.data!.byteLength, 0);
-  expect(sentBytes).toBe(768 * 1024);
+  expect(sentBytes).toBe(sent);
 });
 
 /** A terminal would rather its writer skip ahead than have old output queue up for it. */
@@ -318,6 +321,26 @@ test("keeps the writer close behind a reader that asks for a small window", asyn
   }
   await settle();
   expect(credits()).toEqual([{ type: "pdsCredit", pdsId: 5, bytes: 512 * 1024 }]);
+});
+
+/** Every frame costs at least 64 KB, so a smaller credit would leave the writer stuck for good. */
+test("gives a writer room for a frame however small a window the reader asks for", async () => {
+  const reader = createSide(-1);
+  reader.pds.receivedMessage({ type: "pdsOpen", pdsId: 5 });
+  const streamReader = reader.pds.accept({ pdsId: 5 }, { windowBytes: 1024 }).getReader();
+  for (let index = 0; index < 16; index++) {
+    reader.pds.receivedFrame({
+      type: "pdsFrame",
+      pdsId: 5,
+      data: new Uint8Array(64 * 1024),
+      compressed: false,
+    });
+    await streamReader.read();
+  }
+  await settle();
+  expect(
+    reader.messages.filter(message => message.type === "pdsCredit" && message.pdsId === 5),
+  ).toEqual([{ type: "pdsCredit", pdsId: 5, bytes: 64 * 1024 }]);
 });
 
 /**
