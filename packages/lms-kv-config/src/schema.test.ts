@@ -354,21 +354,30 @@ describe("oMLX config", () => {
     ]);
   });
 
-  it("exposes Hot Cache Only as a machine-dependent oMLX load setting", () => {
+  it("exposes machine-dependent oMLX hot-cache controls", () => {
     const emptyConfig = makeKVConfigFromFields([]);
-    const hotCacheOnlyConfig = llmOmlxLoadConfigSchematics.buildPartialConfig({
+    const hotCacheConfig = llmOmlxLoadConfigSchematics.buildPartialConfig({
       "omlx.hotCacheOnly": true,
+      "omlx.hotCacheMaxSizeBytes": 3 * 1024 ** 3,
     });
 
-    expect(
-      globalConfigSchematics.getValueTypeParamByFullKey("llm.load.omlx.hotCacheOnly")
-        .machineDependent,
-    ).toBe(true);
+    for (const key of ["hotCacheOnly", "hotCacheMaxSizeBytes"] as const) {
+      expect(
+        globalConfigSchematics.getValueTypeParamByFullKey(`llm.load.omlx.${key}`).machineDependent,
+      ).toBe(true);
+    }
     expect(llmOmlxLoadConfigSchematics.access(emptyConfig, "omlx.hotCacheOnly")).toBe(false);
-    expect(llmOmlxLoadConfigSchematics.access(hotCacheOnlyConfig, "omlx.hotCacheOnly")).toBe(true);
-    expect(llmOmlxLoadConfigSchematics.filterConfig(hotCacheOnlyConfig)).toEqual(
-      hotCacheOnlyConfig,
+    expect(llmOmlxLoadConfigSchematics.access(emptyConfig, "omlx.hotCacheMaxSizeBytes")).toBe(
+      2 * 1024 ** 3,
     );
+    expect(llmOmlxLoadConfigSchematics.access(hotCacheConfig, "omlx.hotCacheOnly")).toBe(true);
+    expect(llmOmlxLoadConfigSchematics.access(hotCacheConfig, "omlx.hotCacheMaxSizeBytes")).toBe(
+      3 * 1024 ** 3,
+    );
+    expect(llmOmlxLoadConfigSchematics.filterConfig(hotCacheConfig)).toEqual(hotCacheConfig);
+    expect(
+      llmOmlxLoadConfigSchematics.getSchemaForKey("omlx.hotCacheMaxSizeBytes").safeParse(0).success,
+    ).toBe(false);
   });
 
   it("preserves prediction overrides while excluding unsupported preset fields", () => {
