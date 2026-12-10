@@ -1,3 +1,23 @@
+import { type KVConfig, type LLMLoadModelConfig } from "@lmstudio/lms-shared-types";
+
+/** The SDK's mmap, mlock, and direct I/O options under their pre-`loadMode` keys. */
+export function legacyLlamaLoadModeFields(
+  scope: "llm.load" | "decision.load",
+  {
+    keepModelInMemory,
+    tryMmap,
+    tryDirectIO,
+  }: Pick<LLMLoadModelConfig, "keepModelInMemory" | "tryMmap" | "tryDirectIO">,
+): KVConfig {
+  return {
+    fields: [
+      { key: `${scope}.llama.keepModelInMemory`, value: keepModelInMemory },
+      { key: `${scope}.llama.tryMmap`, value: tryMmap },
+      { key: `${scope}.llama.tryDirectIO`, value: tryDirectIO },
+    ].filter(field => field.value !== undefined),
+  };
+}
+
 /**
  * Convert a number that can be false to checkbox numeric value.
  *

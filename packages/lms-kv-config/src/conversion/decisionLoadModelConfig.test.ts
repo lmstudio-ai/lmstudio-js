@@ -13,7 +13,6 @@ test("manual decision controls round-trip without chat keys, including context a
     gpu: { ratio: 0.5, disabledGpus: [1] },
     evalBatchSize: 1024,
     physicalBatchSize: 256,
-    tryMmap: false,
     flashAttention: true,
     llamaVCacheQuantizationType: "q8_0" as const,
   };

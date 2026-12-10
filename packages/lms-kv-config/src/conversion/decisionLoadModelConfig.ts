@@ -9,6 +9,7 @@ import {
   kvConfigToLLMLoadModelConfig,
   llmLoadModelConfigToKVConfig,
 } from "./llmLoadModelConfig.js";
+import { legacyLlamaLoadModeFields } from "./utils.js";
 
 /** Adapter for established GGUF helpers only; decision settings stay in their own persisted scope. */
 export function decisionLoadConfigToLlamaConfig(config: KVConfig): KVConfig {
@@ -53,6 +54,7 @@ export function decisionLoadModelConfigToKVConfig(config: DecisionLoadModelConfi
   };
   return collapseKVStackRaw([
     own,
+    legacyLlamaLoadModeFields("decision.load", common),
     decisionLlamaLoadConfigSchematics.buildPartialConfig({ autoFitMinContextLength }),
   ]);
 }

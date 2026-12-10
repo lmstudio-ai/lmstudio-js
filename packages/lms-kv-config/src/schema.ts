@@ -9,7 +9,9 @@
 
 import {
   defaultGPUSplitConfig,
+  llmLlamaLoadModes,
   type KVConfigFieldDependency,
+  type LLMLlamaLoadMode,
   type LLMLoadPromptTemplate,
 } from "@lmstudio/lms-shared-types";
 import {
@@ -34,6 +36,23 @@ const speculativeDecodingDraftModelSelectedDependencies: Array<KVConfigFieldDepe
 const speculativeDecodingDraftTokenFieldParams = {
   modelCentric: true,
   dependencies: speculativeDecodingDraftModelSelectedDependencies,
+};
+const llamaLoadModeDisplayNames = {
+  "auto": "Auto",
+  "none": "Read into memory",
+  "mmap": "Memory-map (mmap)",
+  "mlock": "Read and lock (mlock)",
+  "mmap+mlock": "Memory-map and lock (mmap + mlock)",
+  "dio": "Direct I/O",
+} satisfies Record<LLMLlamaLoadMode, string>;
+const llamaLoadModeFieldParams = {
+  options: llmLlamaLoadModes.map(value => ({
+    value,
+    displayName: llamaLoadModeDisplayNames[value],
+  })),
+  machineDependent: true,
+  displayName: "Model Load Mode",
+  hint: "How llama.cpp reads model weights. Auto memory-maps the model unless a device does not support it.",
 };
 
 export const defaultLlmLoadPromptTemplate: LLMLoadPromptTemplate = {
@@ -347,6 +366,7 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
         },
         "auto",
       )
+      .field("loadMode", "select", llamaLoadModeFieldParams, "auto")
       .field(
         "numCpuExpertLayersRatio",
         "llamaAccelerationOffloadRatio",
@@ -552,10 +572,7 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
             { min: 0, uncheckedHint: "config:ropeFrequencyScaleUncheckedHint" },
             { checked: false, value: 0 },
           )
-          .field("keepModelInMemory", "boolean", {}, true)
           .field("useFp16ForKVCache", "boolean", {}, true)
-          .field("tryMmap", "boolean", {}, true)
-          .field("tryDirectIO", "boolean", {}, false)
           .field(
             "argumentsOverride",
             "llamaCppArgumentsOverride",
@@ -684,6 +701,7 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
       .field("numParallelSessions", "numeric", { min: 1, max: 1023, int: true }, 4)
       .field("useUnifiedKvCache", "boolean", {}, true)
       .field("offloadKVCacheToGpu", "boolean", {}, true)
+      .field("loadMode", "select", llamaLoadModeFieldParams, "auto")
       .field(
         "numCpuExpertLayersRatio",
         "llamaAccelerationOffloadRatio",
@@ -743,9 +761,6 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
             { min: 0, uncheckedHint: "config:ropeFrequencyScaleUncheckedHint" },
             { checked: false, value: 0 },
           )
-          .field("keepModelInMemory", "boolean", {}, true)
-          .field("tryMmap", "boolean", {}, true)
-          .field("tryDirectIO", "boolean", {}, false)
           .field("useFp16ForKVCache", "boolean", {}, true)
           .field(
             "kCacheQuantizationType",
@@ -1009,6 +1024,7 @@ export const llmLlamaLoadConfigSchematics = llmSharedLoadConfigSchematics
       "promptTemplate",
       "offloadKVCacheToGpu",
       "lazyMode",
+      "loadMode",
       "numParallelSessions",
       "useUnifiedKvCache",
       "speculativeDecoding.draftMtp",

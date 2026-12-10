@@ -11,6 +11,7 @@ import {
   KVConfigSchematicsBuilder,
   makeKVConfigFromFields,
 } from "./KVConfig.js";
+import { decisionLoadModelConfigToKVConfig } from "./conversion/decisionLoadModelConfig.js";
 import {
   kvConfigToLLMLoadModelConfig,
   llmLoadModelConfigToKVConfig,
@@ -64,6 +65,20 @@ describe("lazy PLE load configuration", () => {
     const config = makeKVConfigFromFields([kvConfigField("llm.load.lazyMode", "invalid")]);
     expect(() => kvConfigToLLMLoadModelConfig(config)).toThrow();
   });
+});
+
+test.each([
+  ["llm.load", llmLoadModelConfigToKVConfig],
+  ["decision.load", decisionLoadModelConfigToKVConfig],
+] as const)("%s keeps the SDK's mmap, mlock, and direct I/O keys", (scope, toKVConfig) => {
+  const config = toKVConfig({ tryMmap: false, keepModelInMemory: true, tryDirectIO: true });
+  expect(config.fields).toEqual(
+    expect.arrayContaining([
+      { key: `${scope}.llama.tryMmap`, value: false },
+      { key: `${scope}.llama.keepModelInMemory`, value: true },
+      { key: `${scope}.llama.tryDirectIO`, value: true },
+    ]),
+  );
 });
 
 // Privilege filtering must retain unrelated fields verbatim, even outside the selected engine schema.
