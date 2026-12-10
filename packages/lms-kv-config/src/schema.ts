@@ -592,19 +592,30 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
           ),
       )
       .scope("omlx", builder =>
-        builder.field(
-          "hotCacheOnly",
-          "checkboxNumeric",
-          {
-            min: 1,
-            max: Number.MAX_SAFE_INTEGER,
-            int: true,
-            machineDependent: true,
-            displayName: "Hot Cache Only RAM Budget (bytes)",
-            hint: "Keep reusable prompt data in memory instead of writing it to disk, up to this RAM budget.",
-          },
-          { checked: false, value: 2 * 1024 ** 3 },
-        ),
+        builder
+          .field(
+            "hotCacheOnly",
+            "boolean",
+            {
+              machineDependent: true,
+              displayName: "Hot Cache Only",
+              hint: "Skip reading and writing the SSD prompt cache for this model load. Set a RAM budget to keep reusable prompt data in memory.",
+            },
+            false,
+          )
+          .field(
+            "hotCacheMaxSizeBytes",
+            "numeric",
+            {
+              min: 0,
+              max: Number.MAX_SAFE_INTEGER,
+              int: true,
+              machineDependent: true,
+              displayName: "Hot Cache RAM Budget (bytes)",
+              hint: "Maximum size of the reusable prompt cache in RAM. Zero disables the RAM cache. The RAM cache can be used alongside SSD caching.",
+            },
+            0,
+          ),
       )
       .scope("yuzu", builder =>
         builder.field("autoFit", "boolean", { machineDependent: true }, true).field(
@@ -1050,6 +1061,7 @@ export const llmOmlxLoadConfigSchematics = llmLoadSchematics
     "maxMemoryBytes",
     "moeExpertResidentRatio",
     "omlx.hotCacheOnly",
+    "omlx.hotCacheMaxSizeBytes",
     "envVars",
     "speculativeDecoding.draftMtp",
     "speculativeDecoding.draftDspark",

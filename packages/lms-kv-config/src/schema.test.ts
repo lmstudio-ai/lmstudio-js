@@ -354,24 +354,33 @@ describe("oMLX config", () => {
     ]);
   });
 
-  it("exposes Hot Cache Only as a machine-dependent RAM budget toggle", () => {
-    const hotCacheConfig = llmOmlxLoadConfigSchematics.buildPartialConfig({
-      "omlx.hotCacheOnly": { checked: true, value: 3 * 1024 ** 3 },
-    });
+  it("keeps the existing disk cache behavior by default", () => {
+    const parsed = llmOmlxLoadConfigSchematics.parse(makeKVConfigFromFields([]));
 
-    expect(
-      globalConfigSchematics.getValueTypeParamByFullKey("llm.load.omlx.hotCacheOnly")
-        .machineDependent,
-    ).toBe(true);
-    expect(
-      llmOmlxLoadConfigSchematics.access(makeKVConfigFromFields([]), "omlx.hotCacheOnly"),
-    ).toEqual({ checked: false, value: 2 * 1024 ** 3 });
-    expect(llmOmlxLoadConfigSchematics.filterConfig(hotCacheConfig)).toEqual(hotCacheConfig);
-    expect(
-      llmOmlxLoadConfigSchematics
-        .getSchemaForKey("omlx.hotCacheOnly")
-        .safeParse({ checked: true, value: 0 }).success,
-    ).toBe(false);
+    expect(parsed.get("omlx.hotCacheOnly")).toBe(false);
+    expect(parsed.get("omlx.hotCacheMaxSizeBytes")).toBe(0);
+    for (const key of ["hotCacheOnly", "hotCacheMaxSizeBytes"] as const) {
+      expect(
+        globalConfigSchematics.getValueTypeParamByFullKey(`llm.load.omlx.${key}`).machineDependent,
+      ).toBe(true);
+    }
+    const budgetSchema = llmOmlxLoadConfigSchematics.getSchemaForKey("omlx.hotCacheMaxSizeBytes");
+    expect(budgetSchema.safeParse(0).success).toBe(true);
+    expect(budgetSchema.safeParse(-1).success).toBe(false);
+  });
+
+  it.each([false, true])("preserves a RAM budget with Hot Cache Only set to %s", hotCacheOnly => {
+    const budget = 3 * 1024 ** 3;
+    const config = llmOmlxLoadConfigSchematics.buildPartialConfig({
+      "omlx.hotCacheOnly": hotCacheOnly,
+      "omlx.hotCacheMaxSizeBytes": budget,
+    });
+    const parsed = llmOmlxLoadConfigSchematics.parse(
+      llmOmlxLoadConfigSchematics.filterConfig(config),
+    );
+
+    expect(parsed.get("omlx.hotCacheOnly")).toBe(hotCacheOnly);
+    expect(parsed.get("omlx.hotCacheMaxSizeBytes")).toBe(budget);
   });
 
   it("preserves prediction overrides while excluding unsupported preset fields", () => {
