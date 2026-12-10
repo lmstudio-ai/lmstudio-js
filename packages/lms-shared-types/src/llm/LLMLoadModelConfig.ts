@@ -77,6 +77,11 @@ export const llmLlamaLazyModes = ["auto", "on", "off"] as const;
 export type LLMLlamaLazyMode = (typeof llmLlamaLazyModes)[number];
 export const llmLlamaLazyModeSchema = z.enum(llmLlamaLazyModes);
 
+export const llmLlamaFlashAttentionModes = ["auto", "on", "off"] as const;
+/** llama.cpp Flash Attention mode (`--flash-attn`). @public */
+export type LLMLlamaFlashAttentionMode = (typeof llmLlamaFlashAttentionModes)[number];
+export const llmLlamaFlashAttentionModeSchema = z.enum(llmLlamaFlashAttentionModes);
+
 export const llmLlamaCacheQuantizationTypes = [
   "f32",
   "f16",
@@ -625,13 +630,17 @@ export interface LLMLoadModelConfig {
   physicalBatchSize?: number;
 
   /**
-   * Enables Flash Attention for optimized attention computation.
+   * Controls Flash Attention for optimized attention computation.
    *
    * Flash Attention is an efficient implementation that reduces memory usage and speeds up
    * generation by optimizing how attention mechanisms are computed. This can significantly
    * improve performance on compatible hardware, especially for longer sequences.
+   *
+   * `true` enables it and `false` disables it. On llama-server engines, `"auto"` (the default) lets
+   * llama.cpp enable it when the model and devices support it. Native engines retain their
+   * hardware-dependent default for `"auto"`.
    */
-  flashAttention?: boolean;
+  flashAttention?: boolean | "auto";
 
   /**
    * Maximum number of llama-server context checkpoints to keep per slot.
@@ -844,7 +853,7 @@ export const llmLoadModelConfigSchema = z
     ropeFrequencyScale: z.number().or(z.literal(false)).optional(),
     evalBatchSize: z.number().int().min(1).optional(),
     physicalBatchSize: z.number().int().min(1).optional(),
-    flashAttention: z.boolean().optional(),
+    flashAttention: z.boolean().or(z.literal("auto")).optional(),
     contextCheckpoints: z.number().int().min(0).optional(),
     reasoningBudgetMessage: z.string().optional(),
     speculativeDraftMtp: speculativeDraftMtpSchema.optional(),

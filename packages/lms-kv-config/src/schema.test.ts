@@ -66,6 +66,28 @@ describe("lazy PLE load configuration", () => {
   });
 });
 
+describe("Flash Attention load configuration", () => {
+  test.each([
+    [true, "on"],
+    [false, "off"],
+    ["auto", "auto"],
+  ] as const)("SDK value %p maps to KV mode %s and back", (flashAttention, mode) => {
+    const config = llmLoadModelConfigToKVConfig(llmLoadModelConfigSchema.parse({ flashAttention }));
+    expect(globalConfigSchematics.access(config, "llm.load.flashAttention")).toBe(mode);
+    expect(
+      kvConfigToLLMLoadModelConfig(llmLlamaLoadConfigSchematics.filterConfig(config))
+        .flashAttention,
+    ).toBe(flashAttention);
+  });
+
+  test("defaults to auto", () => {
+    expect(
+      kvConfigToLLMLoadModelConfig({ fields: [] }, { useDefaultsForMissingKeys: true })
+        .flashAttention,
+    ).toBe("auto");
+  });
+});
+
 // Privilege filtering must retain unrelated fields verbatim, even outside the selected engine schema.
 describe("privileged field metadata", () => {
   const schematics = new KVConfigSchematicsBuilder(kvValueTypesLibrary)

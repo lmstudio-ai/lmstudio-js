@@ -1,6 +1,7 @@
 import {
   convertGPUSettingToGPUSplitConfig,
   convertGPUSplitConfigToGPUSetting,
+  llmLlamaFlashAttentionModeSchema,
   llmLlamaLazyModeSchema,
   type GPUSplitConfig,
   type GPUSetting,
@@ -155,9 +156,10 @@ function kvConfigToLLMLlamaLoadModelConfig(
     result.physicalBatchSize = physicalBatchSize;
   }
 
-  const flashAttention = parsed.get("llama.flashAttention");
+  const flashAttention = parsed.get("flashAttention");
   if (flashAttention !== undefined) {
-    result.flashAttention = flashAttention;
+    const mode = llmLlamaFlashAttentionModeSchema.parse(flashAttention);
+    result.flashAttention = mode === "auto" ? "auto" : mode === "on";
   }
 
   const contextCheckpoints = parsed.get("llama.contextCheckpoints");
@@ -535,7 +537,12 @@ export function llmLoadModelConfigToKVConfig(config: LLMLoadModelConfig): KVConf
     "llama.ropeFrequencyScale": maybeFalseValueToCheckboxValue(config.ropeFrequencyScale, 0),
     "llama.evalBatchSize": config.evalBatchSize,
     "llama.physicalBatchSize": config.physicalBatchSize,
-    "llama.flashAttention": config.flashAttention,
+    "flashAttention":
+      typeof config.flashAttention === "boolean"
+        ? config.flashAttention
+          ? "on"
+          : "off"
+        : config.flashAttention,
     "llama.contextCheckpoints": config.contextCheckpoints,
     "llama.reasoningBudgetMessage": config.reasoningBudgetMessage,
     "speculativeDecoding.draftMtp": config.speculativeDraftMtp,
