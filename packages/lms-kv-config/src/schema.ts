@@ -591,6 +591,18 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
             { enabled: false, bits: 8, groupSize: 64, quantizedStart: 5000 },
           ),
       )
+      .scope("omlx", builder =>
+        builder.field(
+          "hotCacheOnly",
+          "boolean",
+          {
+            machineDependent: true,
+            displayName: "Hot Cache Only",
+            hint: "Keep reusable prompt data in memory instead of writing it to disk.",
+          },
+          false,
+        ),
+      )
       .scope("yuzu", builder =>
         builder.field("autoFit", "boolean", { machineDependent: true }, true).field(
           "neuralEngine",
@@ -1034,6 +1046,7 @@ export const llmOmlxLoadConfigSchematics = llmLoadSchematics
     "numParallelSessions",
     "maxMemoryBytes",
     "moeExpertResidentRatio",
+    "omlx.hotCacheOnly",
     "envVars",
     "speculativeDecoding.draftMtp",
     "speculativeDecoding.draftDspark",

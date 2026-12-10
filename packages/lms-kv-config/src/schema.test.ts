@@ -354,6 +354,23 @@ describe("oMLX config", () => {
     ]);
   });
 
+  it("exposes Hot Cache Only as a machine-dependent oMLX load setting", () => {
+    const emptyConfig = makeKVConfigFromFields([]);
+    const hotCacheOnlyConfig = llmOmlxLoadConfigSchematics.buildPartialConfig({
+      "omlx.hotCacheOnly": true,
+    });
+
+    expect(
+      globalConfigSchematics.getValueTypeParamByFullKey("llm.load.omlx.hotCacheOnly")
+        .machineDependent,
+    ).toBe(true);
+    expect(llmOmlxLoadConfigSchematics.access(emptyConfig, "omlx.hotCacheOnly")).toBe(false);
+    expect(llmOmlxLoadConfigSchematics.access(hotCacheOnlyConfig, "omlx.hotCacheOnly")).toBe(true);
+    expect(llmOmlxLoadConfigSchematics.filterConfig(hotCacheOnlyConfig)).toEqual(
+      hotCacheOnlyConfig,
+    );
+  });
+
   it("preserves prediction overrides while excluding unsupported preset fields", () => {
     const config = llmPredictionConfigToKVConfig({
       temperature: 0,
