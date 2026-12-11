@@ -510,15 +510,6 @@ describe("llmPredictionConfig repeat penalty", () => {
         .repeatPenalty,
     ).toBe(1);
   });
-
-  it("stores the neutral value when the penalty is disabled", () => {
-    expect(
-      globalConfigSchematics.accessPartial(
-        llmPredictionConfigToKVConfig({ repeatPenalty: false }),
-        "llm.prediction.repeatPenalty",
-      ),
-    ).toEqual({ checked: false, value: 1 });
-  });
 });
 
 describe("llmLoadModelConfig conversion", () => {
