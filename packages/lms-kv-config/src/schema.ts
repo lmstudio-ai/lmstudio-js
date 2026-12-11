@@ -368,6 +368,18 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
       )
       .field("loadMode", "select", llamaLoadModeFieldParams, "auto")
       .field(
+        "flashAttention",
+        "select",
+        {
+          options: [
+            { value: "auto", displayName: "Auto" },
+            { value: "on", displayName: "On" },
+            { value: "off", displayName: "Off" },
+          ],
+        },
+        "auto",
+      )
+      .field(
         "numCpuExpertLayersRatio",
         "llamaAccelerationOffloadRatio",
         { machineDependent: true, isExperimental: true },
@@ -547,7 +559,6 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
             },
             512,
           )
-          .field("flashAttention", "boolean", {}, false)
           .field(
             "contextCheckpoints",
             "numeric",
@@ -729,6 +740,18 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
       .field("offloadKVCacheToGpu", "boolean", {}, true)
       .field("loadMode", "select", llamaLoadModeFieldParams, "auto")
       .field(
+        "flashAttention",
+        "select",
+        {
+          options: [
+            { value: "auto", displayName: "Auto" },
+            { value: "on", displayName: "On" },
+            { value: "off", displayName: "Off" },
+          ],
+        },
+        "auto",
+      )
+      .field(
         "numCpuExpertLayersRatio",
         "llamaAccelerationOffloadRatio",
         { machineDependent: true },
@@ -774,7 +797,6 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
             { min: 1, int: true, displayName: "Physical Batch Size" },
             512,
           )
-          .field("flashAttention", "boolean", {}, false)
           .field(
             "ropeFrequencyBase",
             "checkboxNumeric",
@@ -1050,6 +1072,7 @@ export const llmLlamaLoadConfigSchematics = llmSharedLoadConfigSchematics
       "promptTemplate",
       "offloadKVCacheToGpu",
       "lazyMode",
+      "flashAttention",
       "loadMode",
       "numParallelSessions",
       "useUnifiedKvCache",

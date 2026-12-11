@@ -1,5 +1,6 @@
 import { decisionLlamaLoadConfigSchematics } from "../schema.js";
 import {
+  decisionLoadConfigToLlamaConfig,
   decisionLoadModelConfigToKVConfig,
   kvConfigToDecisionLoadModelConfig,
 } from "./decisionLoadModelConfig.js";
@@ -32,6 +33,27 @@ test.each([
   // Preflight rejects unknown decision fields; a round-trip alone can silently drop them.
   expect(decisionLlamaLoadConfigSchematics.getLenientZodSchema().parse(config)).toEqual(config);
   expect(kvConfigToDecisionLoadModelConfig(config)).toMatchObject(requested);
+});
+
+test.each([
+  [true, "on"],
+  [false, "off"],
+  ["auto", "auto"],
+] as const)("Flash Attention %p maps to decision mode %s and back", (flashAttention, mode) => {
+  const config = decisionLoadModelConfigToKVConfig({ flashAttention });
+  expect(config.fields).toEqual([{ key: "decision.load.flashAttention", value: mode }]);
+  expect(kvConfigToDecisionLoadModelConfig(config)).toEqual({ flashAttention });
+});
+
+test("Flash Attention defaults to auto for decision readback and the GGUF adapter", () => {
+  expect(
+    kvConfigToDecisionLoadModelConfig({ fields: [] }, { useDefaultsForMissingKeys: true })
+      .flashAttention,
+  ).toBe("auto");
+  expect(decisionLoadConfigToLlamaConfig({ fields: [] }).fields).toContainEqual({
+    key: "llm.load.flashAttention",
+    value: "auto",
+  });
 });
 
 test("partial conversion does not manufacture defaults or overwrite inherited settings", () => {
