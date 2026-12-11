@@ -200,7 +200,7 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
         "repeatPenalty",
         "checkboxNumeric",
         { min: -1, step: 0.01 },
-        { checked: true, value: 1.1 },
+        { checked: true, value: 1.0 },
       )
       .field(
         "minPSampling",

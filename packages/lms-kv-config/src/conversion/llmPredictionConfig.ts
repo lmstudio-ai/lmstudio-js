@@ -189,7 +189,7 @@ export function llmPredictionConfigToKVConfig(config: LLMPredictionConfig): KVCo
     "toolChoice": config.toolChoice,
     "toolNaming": config.toolNaming,
     "topKSampling": config.topKSampling,
-    "repeatPenalty": maybeFalseValueToCheckboxValue(config.repeatPenalty, 1.1),
+    "repeatPenalty": maybeFalseValueToCheckboxValue(config.repeatPenalty, 1.0),
     "llama.presencePenalty": maybeFalseValueToCheckboxValue(config.presencePenalty, 0),
     "minPSampling": maybeFalseValueToCheckboxValue(config.minPSampling, 0.05),
     "topPSampling": maybeFalseValueToCheckboxValue(config.topPSampling, 0.95),
