@@ -3,6 +3,7 @@ import {
   convertGPUSplitConfigToGPUSetting,
   llmLlamaFlashAttentionModeSchema,
   llmLlamaLazyModeSchema,
+  llmLlamaLoadModeSchema,
   type GPUSplitConfig,
   type GPUSetting,
   type KVConfig,
@@ -19,7 +20,13 @@ import {
   llmVllmLoadConfigSchematics,
   llmYuzuLoadConfigSchematics,
 } from "../schema.js";
-import { maybeFalseValueToCheckboxValue, maybeFalseValueToValue } from "./utils.js";
+import {
+  legacyFlagsFromLlamaLoadMode,
+  legacyLlamaLoadModeFields,
+  maybeFalseValueToCheckboxValue,
+  maybeFalseValueToValue,
+  readLegacyLlamaLoadModeFields,
+} from "./utils.js";
 
 interface KvConfigToLLMLoadModelConfigOpts {
   /**
@@ -209,11 +216,6 @@ function kvConfigToLLMLlamaLoadModelConfig(
     result.speculativeDraftMinContinueProbability = speculativeDraftMinContinueProbability;
   }
 
-  const keepModelInMemory = parsed.get("llama.keepModelInMemory");
-  if (keepModelInMemory !== undefined) {
-    result.keepModelInMemory = keepModelInMemory;
-  }
-
   const seed = parsed.get("seed");
   if (seed !== undefined) {
     result.seed = seed.checked ? seed.value : false;
@@ -224,19 +226,18 @@ function kvConfigToLLMLlamaLoadModelConfig(
     result.useFp16ForKVCache = useFp16ForKVCache;
   }
 
-  const tryMmap = parsed.get("llama.tryMmap");
-  if (tryMmap !== undefined) {
-    result.tryMmap = tryMmap;
-  }
-
-  const tryDirectIO = parsed.get("llama.tryDirectIO");
-  if (tryDirectIO !== undefined) {
-    result.tryDirectIO = tryDirectIO;
-  }
-
   const lazyMode = parsed.get("lazyMode");
   if (lazyMode !== undefined) {
     result.lazyMode = llmLlamaLazyModeSchema.parse(lazyMode);
+  }
+
+  // Without a reported mode, these stay unset so that reloading keeps the server's default.
+  const loadMode = partialParsed.get("loadMode");
+  if (loadMode !== undefined) {
+    Object.assign(result, legacyFlagsFromLlamaLoadMode(llmLlamaLoadModeSchema.parse(loadMode)));
+  } else {
+    // Servers without `loadMode` report the legacy fields.
+    Object.assign(result, readLegacyLlamaLoadModeFields(config));
   }
 
   const llamaCppArgumentsOverride = parsed.get("llama.argumentsOverride");
@@ -560,11 +561,8 @@ export function llmLoadModelConfigToKVConfig(config: LLMLoadModelConfig): KVConf
     "speculativeDecoding.draftMinTokens": config.speculativeDraftMinTokens,
     "speculativeDecoding.draftMinContinueProbability":
       config.speculativeDraftMinContinueProbability,
-    "llama.keepModelInMemory": config.keepModelInMemory,
     "seed": maybeFalseValueToCheckboxValue(config.seed, 0),
     "llama.useFp16ForKVCache": config.useFp16ForKVCache,
-    "llama.tryMmap": config.tryMmap,
-    "llama.tryDirectIO": config.tryDirectIO,
     "lazyMode": config.lazyMode,
     "llama.argumentsOverride": config.llamaCppArgumentsOverride,
     "numExperts": config.numExperts,
@@ -585,5 +583,5 @@ export function llmLoadModelConfigToKVConfig(config: LLMLoadModelConfig): KVConf
       quantizedStart: 5000,
     }),
   });
-  return collapseKVStackRaw([top]);
+  return collapseKVStackRaw([top, legacyLlamaLoadModeFields("llm.load", config)]);
 }

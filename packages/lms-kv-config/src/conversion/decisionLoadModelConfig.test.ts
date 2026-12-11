@@ -72,3 +72,14 @@ test("AutoFit readback omits manual context from the SDK load config", () => {
   expect(converted.autoFit).toBe(true);
   expect(converted.contextLength).toBeUndefined();
 });
+
+test.each([
+  [{ loadMode: "mlock" as const }, { tryMmap: false, keepModelInMemory: true, tryDirectIO: false }],
+  [{}, {}],
+])("readback with defaults reports only the server's load mode: %j", (values, expected) => {
+  const readback = decisionLlamaLoadConfigSchematics.buildPartialConfig(values);
+  const { tryMmap, keepModelInMemory, tryDirectIO } = kvConfigToDecisionLoadModelConfig(readback, {
+    useDefaultsForMissingKeys: true,
+  });
+  expect({ tryMmap, keepModelInMemory, tryDirectIO }).toEqual(expected);
+});
