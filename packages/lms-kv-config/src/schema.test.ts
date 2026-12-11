@@ -1,6 +1,7 @@
 import {
   llmLoadModelConfigSchema,
   llmPredictionConfigInputSchema,
+  type KVConfig,
   type LLMLoadModelConfig,
   serializedKVConfigSchematicsSchema,
 } from "@lmstudio/lms-shared-types";
@@ -79,6 +80,38 @@ test.each([
       { key: `${scope}.llama.tryDirectIO`, value: true },
     ]),
   );
+});
+
+describe("SDK mmap, mlock, and direct I/O readback", () => {
+  const readBack = (config: KVConfig) => {
+    const { tryMmap, keepModelInMemory, tryDirectIO } = kvConfigToLLMLoadModelConfig(config, {
+      useDefaultsForMissingKeys: true,
+    });
+    return { tryMmap, keepModelInMemory, tryDirectIO };
+  };
+
+  test.each([
+    ["mlock", { tryMmap: false, keepModelInMemory: true, tryDirectIO: false }],
+    ["dio", { tryDirectIO: true }],
+  ] as const)("reports loadMode %s as the SDK's options", (loadMode, expected) => {
+    const config = llmLlamaLoadConfigSchematics.buildPartialConfig({ loadMode });
+    expect(readBack(config)).toEqual(expected);
+  });
+
+  test("keeps the options reported by servers without loadMode", () => {
+    const config = {
+      fields: [
+        { key: "llm.load.llama.tryMmap", value: true },
+        { key: "llm.load.llama.keepModelInMemory", value: true },
+        { key: "llm.load.llama.tryDirectIO", value: false },
+      ],
+    };
+    expect(readBack(config)).toEqual({
+      tryMmap: true,
+      keepModelInMemory: true,
+      tryDirectIO: false,
+    });
+  });
 });
 
 // Privilege filtering must retain unrelated fields verbatim, even outside the selected engine schema.

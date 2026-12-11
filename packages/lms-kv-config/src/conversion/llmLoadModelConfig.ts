@@ -2,6 +2,7 @@ import {
   convertGPUSettingToGPUSplitConfig,
   convertGPUSplitConfigToGPUSetting,
   llmLlamaLazyModeSchema,
+  llmLlamaLoadModeSchema,
   type GPUSplitConfig,
   type GPUSetting,
   type KVConfig,
@@ -19,9 +20,11 @@ import {
   llmYuzuLoadConfigSchematics,
 } from "../schema.js";
 import {
+  legacyFlagsFromLlamaLoadMode,
   legacyLlamaLoadModeFields,
   maybeFalseValueToCheckboxValue,
   maybeFalseValueToValue,
+  readLegacyLlamaLoadModeFields,
 } from "./utils.js";
 
 interface KvConfigToLLMLoadModelConfigOpts {
@@ -224,6 +227,15 @@ function kvConfigToLLMLlamaLoadModelConfig(
   const lazyMode = parsed.get("lazyMode");
   if (lazyMode !== undefined) {
     result.lazyMode = llmLlamaLazyModeSchema.parse(lazyMode);
+  }
+
+  // Servers without `loadMode` report the legacy fields instead.
+  const legacyLoadFlags = readLegacyLlamaLoadModeFields(config);
+  const loadMode = parsed.get("loadMode");
+  if (Object.keys(legacyLoadFlags).length > 0) {
+    Object.assign(result, legacyLoadFlags);
+  } else if (loadMode !== undefined) {
+    Object.assign(result, legacyFlagsFromLlamaLoadMode(llmLlamaLoadModeSchema.parse(loadMode)));
   }
 
   const llamaCppArgumentsOverride = parsed.get("llama.argumentsOverride");
