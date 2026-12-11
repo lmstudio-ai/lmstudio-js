@@ -2,16 +2,21 @@ import { type EventEmitter } from "events";
 
 // Vendored types from electron
 
+export interface MessageEvent {
+  data: any;
+  ports: MessagePortMain[];
+}
+
 export interface MessagePortMain extends EventEmitter {
   // Docs: https://electronjs.org/docs/api/message-port-main
 
   /**
    * Emitted when the remote end of a MessagePortMain object becomes disconnected.
    */
-  on(event: "close", listener: Function): this;
-  once(event: "close", listener: Function): this;
-  addListener(event: "close", listener: Function): this;
-  removeListener(event: "close", listener: Function): this;
+  on(event: "close", listener: () => void): this;
+  once(event: "close", listener: () => void): this;
+  addListener(event: "close", listener: () => void): this;
+  removeListener(event: "close", listener: () => void): this;
   /**
    * Emitted when a MessagePortMain object receives a message.
    */
@@ -35,7 +40,7 @@ export interface MessagePortMain extends EventEmitter {
   start(): void;
 }
 
-export interface IpcMainEvent extends Event {
+export interface IpcMainEvent {
   // Docs: https://electronjs.org/docs/api/structures/ipc-main-event
 
   /**

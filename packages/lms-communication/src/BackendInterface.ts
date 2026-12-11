@@ -537,7 +537,7 @@ export class BackendInterface<
   }
 }
 
-export type BackendInterfaceWithContext<TBackendInterface extends BackendInterface, TContext> =
+export type BackendInterfaceWithContext<TBackendInterface extends AnyBackendInterface, TContext> =
   TBackendInterface extends BackendInterface<
     infer _ROriginalContext,
     infer RRpcEndpoints,
