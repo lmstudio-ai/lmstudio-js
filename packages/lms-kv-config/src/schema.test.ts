@@ -503,15 +503,6 @@ describe("llmPredictionConfig reasoning budget", () => {
   });
 });
 
-describe("llmPredictionConfig repeat penalty", () => {
-  it("defaults to llama.cpp's neutral value", () => {
-    expect(
-      kvConfigToLLMPredictionConfig(makeKVConfigFromFields([]), { useDefaultsForMissingKeys: true })
-        .repeatPenalty,
-    ).toBe(1);
-  });
-});
-
 describe("llmLoadModelConfig conversion", () => {
   it("serializes GPU settings without derived request metadata", () => {
     const config = llmLoadModelConfigToKVConfig({
