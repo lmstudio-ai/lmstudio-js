@@ -1,6 +1,7 @@
 import {
   llmLoadModelConfigSchema,
   llmPredictionConfigInputSchema,
+  type KVConfig,
   type LLMLoadModelConfig,
   serializedKVConfigSchematicsSchema,
 } from "@lmstudio/lms-shared-types";
@@ -11,6 +12,7 @@ import {
   KVConfigSchematicsBuilder,
   makeKVConfigFromFields,
 } from "./KVConfig.js";
+import { decisionLoadModelConfigToKVConfig } from "./conversion/decisionLoadModelConfig.js";
 import {
   kvConfigToLLMLoadModelConfig,
   llmLoadModelConfigToKVConfig,
@@ -63,6 +65,51 @@ describe("lazy PLE load configuration", () => {
   test("rejects invalid modes when decoding generic select values", () => {
     const config = makeKVConfigFromFields([kvConfigField("llm.load.lazyMode", "invalid")]);
     expect(() => kvConfigToLLMLoadModelConfig(config)).toThrow();
+  });
+});
+
+test.each([
+  ["llm.load", llmLoadModelConfigToKVConfig],
+  ["decision.load", decisionLoadModelConfigToKVConfig],
+] as const)("%s keeps the SDK's mmap, mlock, and direct I/O keys", (scope, toKVConfig) => {
+  const config = toKVConfig({ tryMmap: false, keepModelInMemory: true, tryDirectIO: true });
+  expect(config.fields).toEqual(
+    expect.arrayContaining([
+      { key: `${scope}.llama.tryMmap`, value: false },
+      { key: `${scope}.llama.keepModelInMemory`, value: true },
+      { key: `${scope}.llama.tryDirectIO`, value: true },
+    ]),
+  );
+});
+
+describe("SDK mmap, mlock, and direct I/O readback", () => {
+  const mlock = { tryMmap: false, keepModelInMemory: true, tryDirectIO: false };
+  const olderServerFields = [
+    { key: "llm.load.llama.tryMmap", value: true },
+    { key: "llm.load.llama.keepModelInMemory", value: true },
+    { key: "llm.load.llama.tryDirectIO", value: false },
+  ];
+
+  test.each<[string, KVConfig["fields"], LLMLoadModelConfig]>([
+    ["a load mode", [{ key: "llm.load.loadMode", value: "mlock" }], mlock],
+    ["direct I/O", [{ key: "llm.load.loadMode", value: "dio" }], { tryDirectIO: true }],
+    [
+      "the options of servers without loadMode",
+      olderServerFields,
+      { tryMmap: true, keepModelInMemory: true, tryDirectIO: false },
+    ],
+    [
+      "the load mode over legacy options",
+      [...olderServerFields, { key: "llm.load.loadMode", value: "mlock" }],
+      mlock,
+    ],
+    ["nothing when the server reports neither", [], {}],
+  ])("reports %s", (_case, fields, expected) => {
+    const { tryMmap, keepModelInMemory, tryDirectIO } = kvConfigToLLMLoadModelConfig(
+      { fields },
+      { useDefaultsForMissingKeys: true },
+    );
+    expect({ tryMmap, keepModelInMemory, tryDirectIO }).toEqual(expected);
   });
 });
 

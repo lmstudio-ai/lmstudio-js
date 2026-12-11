@@ -77,6 +77,11 @@ export const llmLlamaLazyModes = ["auto", "on", "off"] as const;
 export type LLMLlamaLazyMode = (typeof llmLlamaLazyModes)[number];
 export const llmLlamaLazyModeSchema = z.enum(llmLlamaLazyModes);
 
+export const llmLlamaLoadModes = ["auto", "none", "mmap", "mlock", "mmap+mlock", "dio"] as const;
+/** llama.cpp `--load-mode` values. */
+export type LLMLlamaLoadMode = (typeof llmLlamaLoadModes)[number];
+export const llmLlamaLoadModeSchema = z.enum(llmLlamaLoadModes);
+
 export const llmLlamaCacheQuantizationTypes = [
   "f32",
   "f16",

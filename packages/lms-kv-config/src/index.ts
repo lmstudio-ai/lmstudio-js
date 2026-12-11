@@ -18,6 +18,7 @@ export {
   kvConfigToLLMLoadModelConfig,
   llmLoadModelConfigToKVConfig,
 } from "./conversion/llmLoadModelConfig.js";
+export { legacyFlagsFromLlamaLoadMode } from "./conversion/utils.js";
 export {
   kvConfigToLLMPredictionConfig,
   llmPredictionConfigToKVConfig,
