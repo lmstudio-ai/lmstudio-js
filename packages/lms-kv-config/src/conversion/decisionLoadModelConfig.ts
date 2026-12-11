@@ -3,7 +3,7 @@ import {
   type DecisionLoadModelConfig,
   type KVConfig,
 } from "@lmstudio/lms-shared-types";
-import { collapseKVStackRaw } from "../KVConfig.js";
+import { collapseKVStackRaw, filterKVConfig } from "../KVConfig.js";
 import { decisionLlamaLoadConfigSchematics } from "../schema.js";
 import {
   kvConfigToLLMLoadModelConfig,
@@ -28,7 +28,14 @@ export function kvConfigToDecisionLoadModelConfig(
   { useDefaultsForMissingKeys = false }: KvConfigToDecisionLoadModelConfigOpts = {},
 ): DecisionLoadModelConfig {
   const effective = useDefaultsForMissingKeys
-    ? collapseKVStackRaw([decisionLlamaLoadConfigSchematics.buildFullConfig({}), config])
+    ? collapseKVStackRaw([
+        // The LLM conversion reports a load mode only when the server does.
+        filterKVConfig(
+          decisionLlamaLoadConfigSchematics.buildFullConfig({}),
+          key => key !== "decision.load.loadMode",
+        ),
+        config,
+      ])
     : config;
   const mapped: KVConfig = {
     fields: effective.fields

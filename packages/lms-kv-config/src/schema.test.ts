@@ -83,34 +83,33 @@ test.each([
 });
 
 describe("SDK mmap, mlock, and direct I/O readback", () => {
-  const readBack = (config: KVConfig) => {
-    const { tryMmap, keepModelInMemory, tryDirectIO } = kvConfigToLLMLoadModelConfig(config, {
-      useDefaultsForMissingKeys: true,
-    });
-    return { tryMmap, keepModelInMemory, tryDirectIO };
-  };
+  const mlock = { tryMmap: false, keepModelInMemory: true, tryDirectIO: false };
+  const olderServerFields = [
+    { key: "llm.load.llama.tryMmap", value: true },
+    { key: "llm.load.llama.keepModelInMemory", value: true },
+    { key: "llm.load.llama.tryDirectIO", value: false },
+  ];
 
-  test.each([
-    ["mlock", { tryMmap: false, keepModelInMemory: true, tryDirectIO: false }],
-    ["dio", { tryDirectIO: true }],
-  ] as const)("reports loadMode %s as the SDK's options", (loadMode, expected) => {
-    const config = llmLlamaLoadConfigSchematics.buildPartialConfig({ loadMode });
-    expect(readBack(config)).toEqual(expected);
-  });
-
-  test("keeps the options reported by servers without loadMode", () => {
-    const config = {
-      fields: [
-        { key: "llm.load.llama.tryMmap", value: true },
-        { key: "llm.load.llama.keepModelInMemory", value: true },
-        { key: "llm.load.llama.tryDirectIO", value: false },
-      ],
-    };
-    expect(readBack(config)).toEqual({
-      tryMmap: true,
-      keepModelInMemory: true,
-      tryDirectIO: false,
-    });
+  test.each<[string, KVConfig["fields"], LLMLoadModelConfig]>([
+    ["a load mode", [{ key: "llm.load.loadMode", value: "mlock" }], mlock],
+    ["direct I/O", [{ key: "llm.load.loadMode", value: "dio" }], { tryDirectIO: true }],
+    [
+      "the options of servers without loadMode",
+      olderServerFields,
+      { tryMmap: true, keepModelInMemory: true, tryDirectIO: false },
+    ],
+    [
+      "the load mode over legacy options",
+      [...olderServerFields, { key: "llm.load.loadMode", value: "mlock" }],
+      mlock,
+    ],
+    ["nothing when the server reports neither", [], {}],
+  ])("reports %s", (_case, fields, expected) => {
+    const { tryMmap, keepModelInMemory, tryDirectIO } = kvConfigToLLMLoadModelConfig(
+      { fields },
+      { useDefaultsForMissingKeys: true },
+    );
+    expect({ tryMmap, keepModelInMemory, tryDirectIO }).toEqual(expected);
   });
 });
 

@@ -229,13 +229,13 @@ function kvConfigToLLMLlamaLoadModelConfig(
     result.lazyMode = llmLlamaLazyModeSchema.parse(lazyMode);
   }
 
-  // Servers without `loadMode` report the legacy fields instead.
-  const legacyLoadFlags = readLegacyLlamaLoadModeFields(config);
-  const loadMode = parsed.get("loadMode");
-  if (Object.keys(legacyLoadFlags).length > 0) {
-    Object.assign(result, legacyLoadFlags);
-  } else if (loadMode !== undefined) {
+  // Without a reported mode, these stay unset so that reloading keeps the server's default.
+  const loadMode = partialParsed.get("loadMode");
+  if (loadMode !== undefined) {
     Object.assign(result, legacyFlagsFromLlamaLoadMode(llmLlamaLoadModeSchema.parse(loadMode)));
+  } else {
+    // Servers without `loadMode` report the legacy fields.
+    Object.assign(result, readLegacyLlamaLoadModeFields(config));
   }
 
   const llamaCppArgumentsOverride = parsed.get("llama.argumentsOverride");
