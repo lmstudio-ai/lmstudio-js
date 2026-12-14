@@ -3,7 +3,7 @@ import { type EventEmitter } from "events";
 // Vendored types from electron
 
 export interface MessageEvent {
-  data: any;
+  data: unknown;
   ports: MessagePortMain[];
 }
 
