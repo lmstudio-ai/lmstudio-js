@@ -40,7 +40,10 @@ type PathSegment =
  * A sliced signal is a writable signal that represents a portion of another writable signal.
  */
 export function makeSlicedSignalFrom<TSource>(
-  writableSignal: readonly [signal: SignalLike<TSource>, setter: Setter<TSource>],
+  writableSignal: readonly [
+    signal: SignalLike<TSource>,
+    setter: Setter<StripNotAvailable<TSource>>,
+  ],
 ) {
   return new SlicedSignalBuilderImpl<
     TSource,
@@ -51,7 +54,10 @@ export function makeSlicedSignalFrom<TSource>(
 }
 
 export function chainMaybeShortCircuitedSignalFrom<TSource>(
-  writableSignal: readonly [signal: SignalLike<TSource | ShortCircuited>, setter: Setter<TSource>],
+  writableSignal: readonly [
+    signal: SignalLike<TSource | ShortCircuited>,
+    setter: Setter<StripNotAvailable<TSource>>,
+  ],
 ) {
   return new SlicedSignalBuilderImpl<
     TSource,
@@ -176,7 +182,7 @@ class SlicedSignalBuilderImpl<
   private readonly tagKey = String(Math.random());
   public constructor(
     private readonly sourceSignal: SignalLike<TSource | ShortCircuited>,
-    private readonly sourceSetter: Setter<TSource>,
+    private readonly sourceSetter: Setter<StripNotAvailable<TSource>>,
   ) {}
   public access<TKey extends keyof TCurrent & (string | number)>(
     key: TKey,

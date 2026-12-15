@@ -1,6 +1,6 @@
 import "."; // Import order
 
-import { LazySignal, makeSetterWithPatches, NotAvailable, OWLSignal, Setter } from ".";
+import { LazySignal, makeSetterWithPatches, OWLSignal, Setter } from ".";
 import { Signal } from "./Signal.js";
 import {
   chainMaybeShortCircuitedSignalFrom,
@@ -280,9 +280,7 @@ describe("SlicedSignal", () => {
 
     const setterUpdateFn = jest.fn();
 
-    const setter = makeSetterWithPatches<{ a: { b: { c: number } } } | NotAvailable>(
-      setterUpdateFn,
-    );
+    const setter = makeSetterWithPatches<{ a: { b: { c: number } } }>(setterUpdateFn);
 
     const [slicedSignal, setSliced] = makeSlicedSignalFrom([lazy, setter])
       .access("a")

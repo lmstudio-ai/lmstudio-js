@@ -1,5 +1,6 @@
 export { AuthPacket, authPacketSchema } from "./authentication.js";
 export {
+  type AnyBackendInterface,
   BackendInterface,
   BackendInterfaceWithContext,
   ChannelEndpoint,
