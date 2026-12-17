@@ -83,6 +83,8 @@ export class OWLSignal<TData> extends Subscribable<TData> implements SignalLike<
     resolve: () => void;
     reject: (error: any) => void;
   }> = [];
+  /** Writes that are not saved or dropped yet, for `waitForWritesSettled`. */
+  private unsettledWrites = new Set<Promise<void>>();
   private writeErrorEvent: Event<WriteError>;
   private emitWriteErrorEvent: (writeError: WriteError) => void;
 
@@ -194,6 +196,11 @@ export class OWLSignal<TData> extends Subscribable<TData> implements SignalLike<
       return Promise.resolve();
     }
     const { promise, reject, resolve } = makePromise<void>();
+    // FIXME: Don't propagate errors here since setters cannot fail currently.
+    const settled = promise.catch(() => {});
+    // Record the write before notifying subscribers, so a wait started from a subscriber covers it.
+    this.unsettledWrites.add(settled);
+    void settled.then(() => this.unsettledWrites.delete(settled));
     this.queuedUpdates.push({
       updater,
       tags: tags ?? [],
@@ -202,8 +209,44 @@ export class OWLSignal<TData> extends Subscribable<TData> implements SignalLike<
     });
     this.updateOptimisticValue(this.setOuterSignal);
     this.ensureWriteLoop();
-    // FIXME: Don't propagate errors here since setters cannot fail currently.
-    return promise.catch(() => {});
+    return settled;
+  }
+
+  /**
+   * Waits until every write made on this instance before the call is either saved upstream or
+   * dropped. It does not tell you which: a write is dropped, for example, when the upstream is
+   * disconnected. Only use it when you still have the value you need, such as to make sure an
+   * earlier write can no longer land after an action that carries the value itself.
+   *
+   * Writes made after the call are not waited for. Resolves right away if nothing is pending.
+   *
+   * Rejects if the signal errors while a covered write is still pending, or after `timeoutMs`. The error only goes to the caller of this
+   * method. The setter is unchanged and never throws.
+   */
+  public async waitForWritesSettled({ timeoutMs = 30_000 }: { timeoutMs?: number } = {}) {
+    const writes = [...this.unsettledWrites];
+    if (writes.length === 0) {
+      return;
+    }
+    const { promise, resolve, reject } = makePromise<void>();
+    const timeout = setTimeout(
+      () => reject(new Error(`Writes did not settle within ${timeoutMs}ms.`)),
+      timeoutMs,
+    );
+    const rejectOnError = (error: Error | null) => {
+      if (error !== null) {
+        reject(error);
+      }
+    };
+    const unsubscribeError = this.innerSignal.errorSignal.subscribe(rejectOnError);
+    rejectOnError(this.innerSignal.errorSignal.get());
+    void Promise.all(writes).then(() => resolve());
+    try {
+      await promise;
+    } finally {
+      clearTimeout(timeout);
+      unsubscribeError();
+    }
   }
   /**
    * Starts the write loop if it is not already running.
@@ -217,11 +260,25 @@ export class OWLSignal<TData> extends Subscribable<TData> implements SignalLike<
   private async writeLoop() {
     this.isWriteLoopRunning = true;
     let unsubscribe = () => {};
+    let unsubscribeError = () => {};
     try {
+      // An upstream error drops every queued write, including the one in flight, the same way
+      // `update` drops writes made while errored, so none of them is replayed after recovery.
+      // Subscribed before each write's handlers, so it runs first.
+      unsubscribeError = this.innerSignal.errorSignal.subscribe(error => {
+        if (error === null) {
+          return;
+        }
+        const droppedUpdates = this.queuedUpdates.splice(0);
+        droppedUpdates.forEach(update => update.reject(error));
+        this.markOuterStale(droppedUpdates.flatMap(update => update.tags));
+      });
       unsubscribe = this.innerSignal.subscribe(() => {});
       while (this.queuedUpdates.length > 0) {
         if (this.innerSignal.isStale()) {
           await this.innerSignal.pull();
+          // An error while waiting may have dropped the queue.
+          continue;
         }
 
         const handledUpdates = this.queuedUpdates.slice();
@@ -304,11 +361,10 @@ export class OWLSignal<TData> extends Subscribable<TData> implements SignalLike<
           unsubscribeArray.push(
             this.innerSignal.errorSignal.subscribe(error => {
               if (error !== null && !settled) {
+                // The loop's error handler has already dropped this write.
                 finishWrite(
-                  () => rejectHandledUpdates(error),
-                  () => {
-                    this.markOuterStale(queuedUpdateTags);
-                  },
+                  () => {},
+                  () => {},
                 );
               }
             }),
@@ -332,6 +388,7 @@ export class OWLSignal<TData> extends Subscribable<TData> implements SignalLike<
     } finally {
       this.isWriteLoopRunning = false;
       unsubscribe();
+      unsubscribeError();
     }
   }
 

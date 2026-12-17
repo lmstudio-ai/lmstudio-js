@@ -491,6 +491,18 @@ export class ServerPort<
           : ([source as SignalLike<unknown>, null] as const);
         let initialized = false;
         let stop = () => {};
+        let stopErrors: (() => void) | undefined;
+        // Tags of applied writes that have not come back in a published update yet.
+        const unconfirmedTags = new Set<WriteTag>();
+        /** Acknowledges writes the source will not apply with an empty update, so the client's queue can continue. */
+        const releaseWrites = (tags: WriteTag[]) => {
+          this.safeSend({
+            type: "writableSignalUpdate",
+            subscribeId: message.subscribeId,
+            patches: [],
+            tags,
+          });
+        };
         const publish = (value: unknown, patches: Patch[], tags: WriteTag[]) => {
           if (!active || !isAvailable(value)) {
             return;
@@ -513,6 +525,9 @@ export class ServerPort<
               tags,
             });
             initialized = true;
+            for (const tag of tags) {
+              unconfirmedTags.delete(tag);
+            }
           } catch (error) {
             fail(error);
           }
@@ -521,6 +536,7 @@ export class ServerPort<
           unsubscribe: () => {
             active = false;
             stop();
+            stopErrors?.();
           },
           receivedPatches: (patches: unknown[], tags: WriteTag[]) => {
             if (!active || setter === null) {
@@ -528,13 +544,9 @@ export class ServerPort<
             }
             try {
               const current = signal.get();
-              if (!isAvailable(current)) {
-                this.safeSend({
-                  type: "writableSignalUpdate",
-                  subscribeId: message.subscribeId,
-                  patches: [],
-                  tags,
-                });
+              // An errored source, such as a lost connection to another server, would drop the write silently.
+              if (!isAvailable(current) || (signal.errorSignal?.get() ?? null) !== null) {
+                releaseWrites(tags);
                 return;
               }
               const preservesPatches = this.payloadCodec.preservesPatches(endpoint.signalData);
@@ -556,6 +568,9 @@ export class ServerPort<
               if (decoded.success === false) {
                 throw decoded.error;
               }
+              for (const tag of tags) {
+                unconfirmedTags.add(tag);
+              }
               if (preservesPatches) {
                 // Parsing may clone. The patched value retains references and matches these patches.
                 setter.withValueAndPatches(wireAfter, decodedPatches, tags);
@@ -569,8 +584,20 @@ export class ServerPort<
         };
         subscriptions.set(message.subscribeId, subscription);
         stop = signal.subscribeFull(publish);
+        if (setter !== null) {
+          // An erroring source drops the writes it has not confirmed. Release them like dropped writes.
+          stopErrors = signal.errorSignal?.subscribe(error => {
+            if (error === null || unconfirmedTags.size === 0) {
+              return;
+            }
+            const tags = [...unconfirmedTags];
+            unconfirmedTags.clear();
+            releaseWrites(tags);
+          });
+        }
         if (!active) {
           stop();
+          stopErrors?.();
           return;
         }
         if (!initialized) {
