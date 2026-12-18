@@ -379,16 +379,20 @@ describe("OWLSignal Write Loop Error Recovery", () => {
       await new Promise(resolve => setTimeout(resolve, 0));
 
       // Provide fresh value
-      mock.simulateUpdate({ count: 3 }, []);
+      mock.simulateUpdate({ count: 0 }, []);
 
       await new Promise(resolve => setTimeout(resolve, 0));
+
+      // The writes queued behind the failed one are not replayed after recovery.
+      expect(mock.getWrites()).toHaveLength(1);
+      expect(signal.get()).toEqual({ count: 0 });
 
       // New write should work
       setter({ count: 4 });
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(mock.getWrites().length).toBeGreaterThanOrEqual(2);
+      expect(mock.getWrites()).toHaveLength(2);
       const write = mock.getLastWrite();
       mock.simulateUpdate({ count: 4 }, [], write.tags);
 
@@ -502,12 +506,19 @@ describe("OWLSignal Write Loop Error Recovery", () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      // New write should work
+      // The write that was waiting for fresh data is not replayed after recovery.
+      expect(mock.getWrites()).toHaveLength(0);
+      expect(signal.get()).toEqual({ count: 0 });
+
+      // New write should work. Nothing else subscribes, so the write loop pulls a fresh value again.
       setter({ count: 2 });
 
       await new Promise(resolve => setTimeout(resolve, 0));
+      mock.simulateUpdate({ count: 0 }, []);
+      await new Promise(resolve => setTimeout(resolve, 0));
 
       const write = mock.getLastWrite();
+      expect(write.data).toEqual({ count: 2 });
       mock.simulateUpdate({ count: 2 }, [], write.tags);
 
       await new Promise(resolve => setTimeout(resolve, 0));
@@ -730,5 +741,87 @@ describe("OWLSignal Write Loop Error Recovery", () => {
       // Signal should be in error state
       expect(signal.hasError()).toBe(true);
     });
+  });
+});
+
+describe("OWLSignal waitForWritesSettled", () => {
+  /** Creates a subscribed signal holding "hello" whose writes the test acknowledges one at a time. */
+  async function createSignal() {
+    const mock = createMockUpstream<string>();
+    const [signal, setter, emitWriteError] = OWLSignal.create(
+      "",
+      mock.subscribeUpstream,
+      mock.writeUpstream,
+    );
+    const unsubscribe = signal.subscribe(() => {});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    mock.simulateUpdate("hello");
+    const acknowledgeLastWrite = async () => {
+      const write = mock.getLastWrite()!;
+      mock.simulateUpdate(write.data, write.patches, write.tags);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    return { mock, signal, setter, emitWriteError, unsubscribe, acknowledgeLastWrite };
+  }
+
+  it("waits for every write made before the call, even when the value is back where it started", async () => {
+    const { signal, setter, unsubscribe, acknowledgeLastWrite } = await createSignal();
+    await expect(signal.waitForWritesSettled()).resolves.toBeUndefined();
+
+    // Type a character and delete it before the first write is saved.
+    setter("hello!");
+    setter("hello");
+    expect(signal.get()).toBe(signal.getPessimistic());
+    let isSettled = false;
+    const waiting = signal.waitForWritesSettled().then(() => {
+      isSettled = true;
+    });
+    // Writes made after the call are not waited for.
+    setter("hello again");
+
+    await acknowledgeLastWrite();
+    expect(isSettled).toBe(false);
+    await acknowledgeLastWrite();
+    await waiting;
+    expect(signal.getPessimistic()).toBe("hello again");
+    unsubscribe();
+  });
+
+  it("covers the write that notified the subscriber starting the wait", async () => {
+    const { signal, setter, unsubscribe, acknowledgeLastWrite } = await createSignal();
+    let isSettled = false;
+    let waiting: Promise<void> | null = null;
+    const unsubscribeWaiter = signal.subscribe(() => {
+      waiting = signal.waitForWritesSettled().then(() => {
+        isSettled = true;
+      });
+    });
+    setter("hello!");
+    unsubscribeWaiter();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(isSettled).toBe(false);
+    await acknowledgeLastWrite();
+    await waiting;
+    expect(isSettled).toBe(true);
+    unsubscribe();
+  });
+
+  it("resolves when a write is dropped", async () => {
+    const { mock, signal, setter, emitWriteError, unsubscribe } = await createSignal();
+    setter("hello!");
+    const waiting = signal.waitForWritesSettled();
+    emitWriteError(mock.getLastWrite()!.tags, new Error("Write failed"));
+    await expect(waiting).resolves.toBeUndefined();
+    unsubscribe();
+  });
+
+  it("rejects on a signal error or a timeout", async () => {
+    const { mock, signal, setter, unsubscribe } = await createSignal();
+    setter("hello!");
+    await expect(signal.waitForWritesSettled({ timeoutMs: 10 })).rejects.toThrow("within 10ms");
+    const waiting = signal.waitForWritesSettled();
+    mock.simulateError(new Error("Transport error"));
+    await expect(waiting).rejects.toThrow("Transport error");
+    unsubscribe();
   });
 });
