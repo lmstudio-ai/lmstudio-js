@@ -1,4 +1,4 @@
-import { BufferedEvent, SimpleLogger, type LoggerInterface } from "@lmstudio/lms-common";
+import { BufferedEvent, Signal, SimpleLogger, type LoggerInterface } from "@lmstudio/lms-common";
 import { BackendInterface, ConnectionStatus } from "@lmstudio/lms-communication";
 import { ClientPort, GenericClientTransport } from "@lmstudio/lms-communication-client";
 import {
@@ -246,6 +246,46 @@ describe("ServerPort handler errors", () => {
 
     const error = await errorPromise;
     expect(error.message).toBe("async writable signal boom");
+    expect(signal.hasError()).toBe(true);
+  });
+
+  /** A handler can end a subscription it already answered, so the client stops showing old data. */
+  it("lets a handler fail a signal subscription after it has published", async () => {
+    type FailableContext = Context & { failSubscription?: (error: unknown) => void };
+    const backendInterface = new BackendInterface<FailableContext>().addSignalEndpoint(
+      "testSignal",
+      {
+        creationParameter: z.object({ id: z.string() }),
+        signalData: z.object({ value: z.number() }),
+      },
+    );
+    let failSubscription: ((error: unknown) => void) | undefined;
+    backendInterface.handleSignalEndpoint("testSignal", context => {
+      failSubscription = context.failSubscription;
+      return Signal.createReadonly({ value: 1 });
+    });
+    const { clientPort } = createMockedPorts(
+      backendInterface,
+      (params): FailableContext => ({
+        logger: new SimpleLogger(`Test:${params.endpointName}`, silentLogger),
+        failSubscription: params.failSubscription,
+      }),
+    );
+    const signal = clientPort.createSignal("testSignal", { id: "1" });
+    signal.subscribe(() => {});
+    expect(await signal.pull()).toEqual({ value: 1 });
+
+    const errorPromise = new Promise<Error>(resolve => {
+      const unsubscribe = signal.errorSignal.subscribe(error => {
+        if (error) {
+          unsubscribe();
+          resolve(error);
+        }
+      });
+    });
+    failSubscription?.(new Error("no longer shared"));
+
+    expect((await errorPromise).message).toBe("no longer shared");
     expect(signal.hasError()).toBe(true);
   });
 });

@@ -7,6 +7,11 @@ export interface ContextCreatorParams {
   endpointName: string;
   /** The port's parallel data streams, for contexts that let handlers use them. */
   pds: ParallelDataStreams;
+  /**
+   * Only set for signals and writable signals. Ends the subscription with `error`, the same way as
+   * when the handler throws. Does nothing after the subscription has ended.
+   */
+  failSubscription?: (error: unknown) => void;
 }
 
 export interface Context {
