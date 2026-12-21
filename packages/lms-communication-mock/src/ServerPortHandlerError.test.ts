@@ -1,4 +1,11 @@
-import { BufferedEvent, Signal, SimpleLogger, type LoggerInterface } from "@lmstudio/lms-common";
+import {
+  BufferedEvent,
+  makePromise,
+  makeSetterWithPatches,
+  Signal,
+  SimpleLogger,
+  type LoggerInterface,
+} from "@lmstudio/lms-common";
 import { BackendInterface, ConnectionStatus } from "@lmstudio/lms-communication";
 import { ClientPort, GenericClientTransport } from "@lmstudio/lms-communication-client";
 import {
@@ -287,5 +294,48 @@ describe("ServerPort handler errors", () => {
 
     expect((await errorPromise).message).toBe("no longer shared");
     expect(signal.hasError()).toBe(true);
+  });
+
+  /** A write the server holds without acknowledging must not strand the client. */
+  it("settles a pending write when a handler fails a writable subscription", async () => {
+    type FailableContext = Context & { failSubscription?: (error: unknown) => void };
+    const backendInterface = new BackendInterface<FailableContext>().addWritableSignalEndpoint(
+      "testWritableSignal",
+      {
+        creationParameter: z.object({ id: z.string() }),
+        signalData: z.object({ value: z.number() }),
+      },
+    );
+    const heldWrite = makePromise<void>();
+    let failSubscription: ((error: unknown) => void) | undefined;
+    backendInterface.handleWritableSignalEndpoint("testWritableSignal", context => {
+      failSubscription = context.failSubscription;
+      // Keeps every write without applying or acknowledging it.
+      const setter = makeSetterWithPatches<{ value: number }>(() => heldWrite.resolve());
+      return [Signal.createReadonly({ value: 1 }), setter] as const;
+    });
+    const { clientPort } = createMockedPorts(
+      backendInterface,
+      (params): FailableContext => ({
+        logger: new SimpleLogger(`Test:${params.endpointName}`, silentLogger),
+        failSubscription: params.failSubscription,
+      }),
+    );
+    const [signal, setValue] = clientPort.createWritableSignal("testWritableSignal", { id: "1" });
+    const unsubscribe = signal.subscribe(() => {});
+    try {
+      expect(await signal.pull()).toEqual({ value: 1 });
+      setValue({ value: 2 });
+      await heldWrite.promise;
+
+      failSubscription?.(new Error("no longer shared"));
+
+      // The held write ends with the subscription's error instead of timing out.
+      await expect(signal.waitForWritesSettled({ timeoutMs: 1_000 })).rejects.toThrow(
+        "no longer shared",
+      );
+    } finally {
+      unsubscribe();
+    }
   });
 });
