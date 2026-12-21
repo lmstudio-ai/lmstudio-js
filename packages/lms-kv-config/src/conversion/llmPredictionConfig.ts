@@ -171,6 +171,11 @@ export function kvConfigToLLMPredictionConfig(
     result.ignoreModelPreferredMaxImageDimension = ignoreModelPreferredMaxImageDimension;
   }
 
+  const conversationStartDate = parsed.get("conversationStartDate");
+  if (conversationStartDate !== undefined && conversationStartDate !== "") {
+    result.conversationStartDate = conversationStartDate;
+  }
+
   result.raw = config;
 
   return result;
@@ -211,6 +216,7 @@ export function llmPredictionConfigToKVConfig(config: LLMPredictionConfig): KVCo
       1024,
     ),
     "vision.ignoreModelPreferredMaxImageDimension": config.ignoreModelPreferredMaxImageDimension,
+    "conversationStartDate": config.conversationStartDate,
   });
   if (config.raw !== undefined) {
     return collapseKVStackRaw([config.raw, top]);
