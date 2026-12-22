@@ -31,12 +31,14 @@ export const runtimeExtensionSpecifierSchema =
 export interface RuntimeExtensionInfoBase {
   name: string;
   version: string;
+  displayVersion?: string;
   package: string;
   platform: string;
   cpu: CpuInfo;
   gpu?: GpuInfo;
 }
 export const runtimeExtensionSpecifierSchemaBase = baseSpecifierSchema.extend({
+  displayVersion: z.string().optional(),
   package: z.string(),
   platform: z.string(),
   cpu: cpuInfoSchema,

@@ -38,6 +38,7 @@ export const runtimeEngineSpecifierSchema =
  * during minor updates.
  */
 export interface RuntimeEngineInfo extends RuntimeEngineSpecifier {
+  displayVersion?: string;
   engine: string;
   platform: string;
   cpu: CpuInfo;
@@ -45,6 +46,7 @@ export interface RuntimeEngineInfo extends RuntimeEngineSpecifier {
   supportedModelFormatNames: ModelFormatName[];
 }
 export const runtimeEngineInfoSchema = runtimeEngineSpecifierSchemaBase.extend({
+  displayVersion: z.string().optional(),
   engine: z.string(),
   platform: z.string(),
   cpu: cpuInfoSchema,
