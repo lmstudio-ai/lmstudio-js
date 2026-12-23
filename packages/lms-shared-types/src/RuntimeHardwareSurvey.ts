@@ -340,6 +340,7 @@ export const runtimeHardwareSurveyVisibleDevicesConfigSchema = z.object({
 export interface RuntimeHardwareSurveyEngine {
   name: string;
   version: string;
+  displayVersion?: string;
   engine: string;
   platform: string;
   compatibility: RuntimeHardwareSurveyCompatibility;
@@ -351,6 +352,7 @@ export interface RuntimeHardwareSurveyEngine {
 export const runtimeHardwareSurveyEngineSchema = z.object({
   name: z.string(),
   version: z.string(),
+  displayVersion: z.string().optional(),
   engine: z.string(),
   platform: z.string(),
   compatibility: runtimeHardwareSurveyCompatibilitySchema,
