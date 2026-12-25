@@ -466,12 +466,17 @@ export class ServerPort<
       fail(parsed.error);
       return;
     }
+    let active = true;
     const context = this.contextCreator({
       type: writable ? "writableSignal" : "signal",
       endpointName: endpoint.name,
       pds: this.pds,
+      failSubscription: error => {
+        if (active && !this.closed) {
+          fail(error);
+        }
+      },
     });
-    let active = true;
     // Register before awaiting the handler so an early unsubscribe can cancel it.
     const pending = {
       unsubscribe: () => {
