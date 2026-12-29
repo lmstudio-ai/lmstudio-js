@@ -492,6 +492,15 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
             false,
           )
           .field(
+            "draftNgramSimple",
+            "boolean",
+            {
+              displayName: "N-gram",
+              hint: "Draft tokens by matching n-grams from recent context.",
+            },
+            false,
+          )
+          .field(
             "draftModel",
             "string",
             {
@@ -534,6 +543,28 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
               hint: "Continue drafting while token probability is at or above this threshold.",
             },
             0,
+          )
+          .field(
+            "ngramSimpleSizeN",
+            "numeric",
+            {
+              min: 1,
+              int: true,
+              displayName: "N-gram Lookup Length",
+              hint: "Length of the lookup n-gram used to find matches in context.",
+            },
+            12,
+          )
+          .field(
+            "ngramSimpleSizeM",
+            "numeric",
+            {
+              min: 1,
+              int: true,
+              displayName: "N-gram Draft Length",
+              hint: "Maximum length of each matched n-gram draft.",
+            },
+            48,
           ),
       )
       .scope("llama", builder =>
@@ -1081,10 +1112,13 @@ export const llmLlamaLoadConfigSchematics = llmSharedLoadConfigSchematics
       "speculativeDecoding.draftDflashSidecar",
       "speculativeDecoding.draftDsparkSidecar",
       "speculativeDecoding.draftMtpSidecar",
+      "speculativeDecoding.draftNgramSimple",
       "speculativeDecoding.draftModel",
       "speculativeDecoding.draftMaxTokens",
       "speculativeDecoding.draftMinTokens",
       "speculativeDecoding.draftMinContinueProbability",
+      "speculativeDecoding.ngramSimpleSizeN",
+      "speculativeDecoding.ngramSimpleSizeM",
     ),
   )
   .union(llamaLoadConfigSchematics);

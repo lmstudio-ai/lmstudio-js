@@ -1053,6 +1053,7 @@ describe("llmLoadModelConfig conversion", () => {
     expect(fieldKeys).not.toContain("llm.load.speculativeDecoding.draftDspark");
     expect(fieldKeys).not.toContain("llm.load.speculativeDecoding.draftDsparkSidecar");
     expect(fieldKeys).not.toContain("llm.load.speculativeDecoding.draftMtpSidecar");
+    expect(fieldKeys).not.toContain("llm.load.speculativeDecoding.draftNgramSimple");
   });
 
   it("adds internal speculative decoding fields as boolean defaults", () => {
@@ -1062,6 +1063,7 @@ describe("llmLoadModelConfig conversion", () => {
       "speculativeDecoding.draftDspark": true,
       "speculativeDecoding.draftDsparkSidecar": true,
       "speculativeDecoding.draftMtpSidecar": true,
+      "speculativeDecoding.draftNgramSimple": true,
     });
 
     expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.draftDflashSidecar")).toBe(
@@ -1074,6 +1076,9 @@ describe("llmLoadModelConfig conversion", () => {
     expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.draftMtpSidecar")).toBe(
       false,
     );
+    expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.draftNgramSimple")).toBe(
+      false,
+    );
     expect(llmLoadSchematics.access(loadConfig, "speculativeDecoding.draftDflashSidecar")).toBe(
       true,
     );
@@ -1082,6 +1087,22 @@ describe("llmLoadModelConfig conversion", () => {
       true,
     );
     expect(llmLoadSchematics.access(loadConfig, "speculativeDecoding.draftMtpSidecar")).toBe(true);
+    expect(llmLoadSchematics.access(loadConfig, "speculativeDecoding.draftNgramSimple")).toBe(true);
+  });
+
+  it("defaults and validates ngramSimple size fields", () => {
+    const emptyConfig = makeKVConfigFromFields([]);
+    expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.ngramSimpleSizeN")).toBe(12);
+    expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.ngramSimpleSizeM")).toBe(48);
+
+    for (const key of [
+      "speculativeDecoding.ngramSimpleSizeN",
+      "speculativeDecoding.ngramSimpleSizeM",
+    ] as const) {
+      expect(llmLoadSchematics.getSchemaForKey(key).safeParse(4).success).toBe(true);
+      expect(llmLoadSchematics.getSchemaForKey(key).safeParse(0).success).toBe(false);
+      expect(llmLoadSchematics.getSchemaForKey(key).safeParse(1.5).success).toBe(false);
+    }
   });
 
   it("rejects non-boolean internal speculative decoding field values", () => {
@@ -1090,6 +1111,7 @@ describe("llmLoadModelConfig conversion", () => {
       "speculativeDecoding.draftDspark",
       "speculativeDecoding.draftDsparkSidecar",
       "speculativeDecoding.draftMtpSidecar",
+      "speculativeDecoding.draftNgramSimple",
     ] as const) {
       expect(llmLoadSchematics.getSchemaForKey(key).safeParse("true").success).toBe(false);
       expect(llmLoadSchematics.getSchemaForKey(key).safeParse(1).success).toBe(false);
@@ -1102,6 +1124,7 @@ describe("llmLoadModelConfig conversion", () => {
       "speculativeDecoding.draftDspark": true,
       "speculativeDecoding.draftDsparkSidecar": true,
       "speculativeDecoding.draftMtpSidecar": true,
+      "speculativeDecoding.draftNgramSimple": true,
     });
 
     const convertedConfig = kvConfigToLLMLoadModelConfig(loadConfig, {
@@ -1111,6 +1134,7 @@ describe("llmLoadModelConfig conversion", () => {
     expect(convertedConfig.speculativeDraftDflash).toBeUndefined();
     expect(convertedConfig.speculativeDraftDspark).toBeUndefined();
     expect(convertedConfig.speculativeDraftMtpAssistant).toBeUndefined();
+    expect(convertedConfig.speculativeDraftNgramSimple).toBeUndefined();
   });
 
   it("clears internal speculative decoding fields for explicit public selectors", () => {
@@ -1124,6 +1148,7 @@ describe("llmLoadModelConfig conversion", () => {
     expect(fieldMap.get("llm.load.speculativeDecoding.draftDspark")).toBe(false);
     expect(fieldMap.get("llm.load.speculativeDecoding.draftDsparkSidecar")).toBe(false);
     expect(fieldMap.get("llm.load.speculativeDecoding.draftMtpSidecar")).toBe(false);
+    expect(fieldMap.get("llm.load.speculativeDecoding.draftNgramSimple")).toBe(false);
   });
 
   it("round trips explicit Draft MTP off", () => {

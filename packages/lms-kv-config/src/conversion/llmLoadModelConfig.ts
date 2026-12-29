@@ -554,6 +554,7 @@ export function llmLoadModelConfigToKVConfig(config: LLMLoadModelConfig): KVConf
           "speculativeDecoding.draftDspark": false,
           "speculativeDecoding.draftDsparkSidecar": false,
           "speculativeDecoding.draftMtpSidecar": false,
+          "speculativeDecoding.draftNgramSimple": false,
         }
       : {}),
     "speculativeDecoding.draftModel": config.speculativeDraftModel,
