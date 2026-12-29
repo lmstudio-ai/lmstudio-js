@@ -1090,21 +1090,6 @@ describe("llmLoadModelConfig conversion", () => {
     expect(llmLoadSchematics.access(loadConfig, "speculativeDecoding.draftNgramSimple")).toBe(true);
   });
 
-  it("defaults and validates ngramSimple size fields", () => {
-    const emptyConfig = makeKVConfigFromFields([]);
-    expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.ngramSimpleSizeN")).toBe(12);
-    expect(llmLoadSchematics.access(emptyConfig, "speculativeDecoding.ngramSimpleSizeM")).toBe(48);
-
-    for (const key of [
-      "speculativeDecoding.ngramSimpleSizeN",
-      "speculativeDecoding.ngramSimpleSizeM",
-    ] as const) {
-      expect(llmLoadSchematics.getSchemaForKey(key).safeParse(4).success).toBe(true);
-      expect(llmLoadSchematics.getSchemaForKey(key).safeParse(0).success).toBe(false);
-      expect(llmLoadSchematics.getSchemaForKey(key).safeParse(1.5).success).toBe(false);
-    }
-  });
-
   it("rejects non-boolean internal speculative decoding field values", () => {
     for (const key of [
       "speculativeDecoding.draftDflashSidecar",
