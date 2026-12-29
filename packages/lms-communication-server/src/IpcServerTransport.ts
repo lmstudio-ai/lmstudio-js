@@ -32,8 +32,8 @@ export class IpcServerTransport extends ServerTransport {
       let parsed: ClientToServerMessage;
       try {
         parsed = this.parseIncomingMessage(event.data);
-      } catch (error) {
-        this.logger.warn("Received invalid message from client:", event.data);
+      } catch {
+        this.logger.warn("Received invalid message from client; dropped it.");
         return;
       }
       this.receivedMessage(parsed);
