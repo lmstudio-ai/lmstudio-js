@@ -338,6 +338,12 @@ export interface LLMPredictionConfigInput<TStructuredOutputType = unknown> {
    */
   ignoreModelPreferredMaxImageDimension?: boolean;
   /**
+   * The local date the conversation started, as `YYYY-MM-DD`. Chat templates that write today's
+   * date into the prompt (as `current_date`) use this instead, so a conversation keeps the same
+   * prompt prefix, and its prompt cache, across midnight. When unset, templates use today's date.
+   */
+  conversationStartDate?: string;
+  /**
    * Raw KV Config.
    *
    * @experimental
@@ -373,6 +379,10 @@ export const llmPredictionConfigInputSchema = z.object({
   reasoningParsing: llmReasoningParsingSchema.optional(),
   userMaxImageDimensionPixels: z.number().int().min(1).optional().or(z.literal(false)),
   ignoreModelPreferredMaxImageDimension: z.boolean().optional(),
+  conversationStartDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/u)
+    .optional(),
   raw: kvConfigSchema.optional(),
 });
 

@@ -195,6 +195,8 @@ export const globalConfigSchematics = new KVConfigSchematicsBuilder(kvValueTypes
         { checked: false, value: -1 },
       )
       .field("contextPrefill", "context", {}, [])
+      // `YYYY-MM-DD`, rendered as the chat template's `current_date`. Empty means today.
+      .field("conversationStartDate", "string", {}, "")
       .field("topKSampling", "numeric", { min: -1, max: 500, int: true }, 40)
       .field(
         "repeatPenalty",
